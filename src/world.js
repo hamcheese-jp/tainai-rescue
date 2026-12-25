@@ -11,7 +11,7 @@ Z.ear = (() => {
   const u = V.norm(V.cross([1, 0, 0], n)), v = V.cross(n, u), hole = V.mad(V.mad(c, v, 1.95), u, -1.75), h0 = [...V.mad(hole, n, 1.2), 0.62], h1 = [...V.mad(hole, n, -4), 0.62];
   const drum = (x, y, z) => { const q = [x - c[0], y - c[1], z - c[2]], d = V.dot(q, n), r = Math.sqrt(Math.max(V.dot(q, q) - d * d, 0)); return d + 1.25 * Math.max(0, 1 - r / 4.7); };
   return {
-    outAt: 6.6, name: '外耳道', en: 'External auditory canal', where: '耳のあな', kind: 1, h: 0.2, min: [-10, -10, -10], max: [10.4, 10, 31], ao: 1, drum: [[...c, 0], [...n, 0]], hole, n,
+    outAt: 6.6, name: '外耳道', en: 'External auditory canal', where: '耳のあな', kind: 1, ups: { stand: [0, 1, 0], lie: [1, 0, 0], left: [0, 0, 1] }, h: 0.2, min: [-10, -10, -10], max: [10.4, 10, 31], ao: 1, drum: [[...c, 0], [...n, 0]], hole, n,
     f(x, y, z) {
       let e = -(z + 1.6 + 0.05 * (x * x + y * y)) * 0.78; e = S.smin(e, S.ell(x, y, z, 7.6, -0.5, -4.6, 2.8, 4.6, 3.2), 1.6);
       let f = S.smax(S.tube(x, y * 0.9, z, T, 3), e, 3); f += 0.22 * nz1(x, y, z, 0.32) + 0.07 * nz1(x, y, z + 40, 1.1);
@@ -46,7 +46,7 @@ Z.midear = (() => {
     f += 0.2 * nz1(x, y, z, 0.4) + (y > 5 ? 0.3 * sstep(5, 9, y) * nz1(x, y, z, 1.0) : 0); return f;
   };
   return {
-    name: '中耳', en: 'Tympanic cavity', where: '鼓膜のうら', kind: 2, h: 0.2, min: [-10, -17, -2], max: [27, 13, 13.6], ao: 0.7,
+    name: '中耳', en: 'Tympanic cavity', where: '鼓膜のうら', kind: 2, ups: { stand: [0, 1, 0], lie: [1, 0, 0], left: [0, 0, 1] }, h: 0.2, min: [-10, -17, -2], max: [27, 13, 13.6], ao: 0.7,
     f: (x, y, z) => S.smin(S.smin(cav(x, y, z), bone(x, y, z), 0.22), str(x, y, z), 0.2),
     m(x, y, z) { const b = bone(x, y, z), s = str(x, y, z); return [0, z < 0.7 && Math.hypot(x, y) < 5 ? -0.25 : 0, b < 0.12 ? 1 : s < 0.1 ? 0.75 : 0.22]; },
     path: [[1.6, -2, 0.6], [2, -1.4, 3], [4.6, -1.6, 3.4], [9, -4, 4.6], [13, -6.5, 6], [18, -9.5, 8], [25, -13.5, 10.5]], start: [1.6, -2, 1.6], face: [0.1, 0.35, 1],
@@ -74,9 +74,9 @@ Z.nose = (() => {
       return f + 0.35 * nz1(x, y, z, 0.16) + 0.12 * nz1(x, y, z, 0.55);
     },
     m(x, y, z) { const s = z < 16 ? sstep(9.5, 4.5, y) : 0; return [s, 0, x < 0.4 && y > 10 && z < 30 && z > 10 ? 0.22 : 0]; },
-    path: [[0, -13, -3], [0, -4, 0], [0.2, 3, 1.6], [0.8, 9.5, 6], [1.2, 13, 14], [0.4, 13.5, 24], [0.2, 14, 44], [1.6, 14, 64], [2.5, 12, 79]], start: [0, -9.5, -1.6], face: [0, 1, 0.1],
+    path: [[0, -13, -3], [0, -4, 0], [0.2, 3, 1.6], [0.8, 9.5, 6], [1.2, 13, 14], [0.4, 13.5, 24], [0.2, 14, 44], [1.6, 14, 64], [2.5, 12, 79]], start: [0, -9.5, -1.6], face: [0, 1, 0.1], fly: 1,
     photo: 'nose', look: { a0: [0.42, 0.095, 0.080], a1: [0.70, 0.29, 0.235], a2: [0.60, 0.22, 0.24], skin: [0.62, 0.385, 0.27], b: [0.16, 0.20, 0.14, 0.05], f: [0.045, 0.20, 1.3, 0.42], vs: [0.85, 0.75, 0.062, 0], wet: [0.26, 1.15, 0.12, 0.3] },
-    out: { p: [0, -2, 0], a: [0, 1, 0], c: [2.5, 2.4, 2.25], l: 7 }, amb: [0.040, 0.014, 0.011], fog: [0.9, 0.7, 0.6, 0.006], bre: [0.05, 0.05], air: true, wind: 5,
+    out: { p: [0, -2, 0], a: [0, 1, 0], c: [2.5, 2.4, 2.25], l: 7 }, muc: [0, 0, 1, 0.75], mucV: 0.10, amb: [0.040, 0.014, 0.011], fog: [0.9, 0.7, 0.6, 0.006], bre: [0.05, 0.05], air: true, wind: 5,
     strands: [{ type: 0, dens: 0.42, len: [3.5, 8], r: 0.045, bend: 0.38, c0: [0.012, 0.009, 0.008], c1: [0.05, 0.03, 0.02], tilt: [0, -1.0, 0], ok: (x, y, z) => x > -7 && y > -1.6 && y < 7.5 && z < 12 }, { type: 0, dens: 0.30, len: [3, 6], r: 0.045, bend: 0.4, c0: [0.012, 0.009, 0.008], c1: [0.05, 0.03, 0.02], tilt: [0, -1.0, 0], ok: (x, y, z) => x < -8 && y > -1.6 && y < 5 && z < 10 }],
     dirt: { n: 5, col: [0.42, 0.44, 0.14], size: [0.9, 2.0], ok: (x, y, z) => x > -5 && y > 3 && z < 40, name: '鼻くそ' },
     loot: ['bead', 'rice1', 'button'], lootOk: (x, y, z) => x > -5 && z > 18 && z < 60 && y < 12,
@@ -104,9 +104,9 @@ Z.mouth = (() => {
     m(x, y, z, n) { const q = Math.hypot(x / 25, (y + 1) / 15), t = tongue(x, y, z); return [z < 1 ? sstep(1.16, 1.34, q) : 0, t < 0.7 ? sstep(-0.1, 0.45, n[1]) * sstep(74, 62, z) : 0, y > 8 && z < 52 && z > 5 ? 0.28 : 0]; },
     U, L, path: [[0, -1, -12], [0, -1, 0], [0, 2, 16], [0, 4.5, 34], [0, 3, 52], [5, -1, 66], [2, -3, 87]], start: [0, -1.5, -9.5], face: [0, 0, 1], fly: 1.15, jaw: [14, 80],
     photo: 'mouth', look: { a0: [0.44, 0.11, 0.095], a1: [0.70, 0.31, 0.26], a2: [0.72, 0.40, 0.33], skin: [0.62, 0.385, 0.27], b: [0.14, 0.17, 0.15, 0.10], f: [0.035, 0.17, 1.15, 0.36], vs: [0.6, 0.75, 0.048, 0], wet: [0.27, 1.2, 0.12, 0.3] },
-    out: { p: [0, -1, -2], a: [0, 0, 1], c: [2.5, 2.4, 2.25], l: 14 }, amb: [0.042, 0.018, 0.014], fog: [0.9, 0.75, 0.68, 0.0045], bre: [0.05, 0.05], air: true, wind: 3, liq: { y: -15.2, d: 0.03, c: [0.78, 0.72, 0.66], w: 0.05, q: [0, 38, 40] },
+    out: { p: [0, -1, -2], a: [0, 0, 1], c: [2.5, 2.4, 2.25], l: 14 }, muc: [0, 0, 1, 0.40], mucV: 0.06, amb: [0.042, 0.018, 0.014], fog: [0.9, 0.75, 0.68, 0.0045], bre: [0.05, 0.05], air: true, wind: 3, liq: { y: -15.2, d: 0.03, c: [0.78, 0.72, 0.66], w: 0.05, q: [0, 38, 40] },
     strands: [{ type: 2, dens: 3.2, len: [0.45, 0.95], r: 0.17, bend: 0.22, c0: [0.60, 0.22, 0.20], c1: [0.80, 0.60, 0.53], tilt: [0, 0, 0.5], ok: (x, y, z, n) => z > 10 && z < 62 && n[1] > 0.35 && tongue(x, y, z) < 0.6 }],
-    dirt: { n: 7, col: [0.72, 0.62, 0.30], size: [0.8, 1.5], teeth: true, name: '歯垢' },
+    dirt: { n: 7, col: [0.60, 0.54, 0.39], look: 'plaq', size: [0.8, 1.5], teeth: true, name: '歯垢' },
     loot: ['filling', 'sesame', 'bone'], lootOk: (x, y, z, n) => n[1] > 0.5 && z > 12 && z < 58 && y < -4,
     exits: [{ to: 'throat', at: [1, -3, 86], r: 9, in: 'mouth', label: 'のどへ' }],
     finds: [{ p: [0, -1, 9], r: 6, name: '前歯', txt: 'エナメル質は 体でいちばん かたい。それでも 酸には とける。' }, { p: [0, 0, 34], r: 5, name: '糸状乳頭', txt: '舌のざらざら。味は感じず、食べものを からめとる。' }, { p: [0, -2, 65], r: 6, name: '口蓋垂（のどちんこ）', txt: 'のみこむとき 上がって、食べものが 鼻へ行かないように ふたをする。' }],
@@ -120,21 +120,21 @@ Z.throat = (() => {
   const epi = (x, y, z) => { const t = clamp((y + 17) / 21, 0, 1), w = 5 + 4.6 * Math.sin(t * 2.7), zc = -10.5 + 4.6 * t + 1.6 * t * t - 0.045 * x * x; const a = Math.max(Math.abs(z - zc) * 0.86 - 0.75, 0), b = Math.max(Math.abs(x) - w, 0), c = Math.max(y - 3.4 + 0.03 * x * x, -17 - y, 0); return Math.hypot(a, b, c) - 0.45; };
   const cord = (x, y, z) => { const g = 0.25 + 2.7 * sstep(-14, -3.5, z), ax = Math.abs(x); return Math.hypot(Math.max(g - ax, 0), Math.max(Math.abs(y + 35) - 0.35 - 0.22 * Math.max(ax - g, 0), 0)) - 0.35; };
   return {
-    name: 'のど', en: 'Pharynx / Larynx', where: '咽頭と喉頭', kind: 5, h: 0.62, min: [-17, -66, -34], max: [17, 66, 20], ao: 1.8,
+    name: 'のど', en: 'Pharynx / Larynx', where: '咽頭と喉頭', kind: 5, h: 0.62, min: [-17, -66, -34], max: [17, 73, 20], ao: 1.8,
     f(x, y, z) {
       const ax = Math.abs(x); let f = S.tube(x * 0.9, y, z, A, 3); f = S.smax(f, S.tube(x * 0.86, y, z, [[0, 13, -36, 11.5], [0, 11, -10, 11]]), 3); f = S.smax(f, S.tube(x, y, z, [[0, 50, -36, 8.5], [0, 50, -4, 9]]), 3);
       f = S.smin(f, S.tube(x * 0.8, y, z, [[0, 31, -36, 3.8], [0, 29, -16, 3.6], [0, 23, -8, 2.8]], 1) * -1, 2); f = S.smin(f, S.cone(x, y, z, [0, 24, -8, 2.7], [0, 13, -7, 1.7]), 1.5); // 軟口蓋と口蓋垂
       f = S.smin(f, S.ell(x, y, z, 0, -4, -20, 15, 11, 11.5), 3); // 舌の根もと
       f = S.smax(f, S.tube(x, y, z, [[0, -12, -4, 7.5], [0, -27, -7, 6.4], [0, -33, -8, 6], [0, -40, -9, 7], [0, -70, -10, 8]], 2), 2); f = S.smax(f, S.tube(x, y, z, [[0, -30, 6, 5], [0, -42, 10, 3.6], [0, -52, 11, 4], [0, -70, 11, 5]], 2), 1.2);
       f = S.smax(f, -S.ell(ax, y, z, 8.6, -25, 1, 3, 7, 4), 1.5); f = S.smin(f, S.sph(ax, y, z, 3.4, -23.5, 2.6, 2.1), 1.6); f = S.smin(f, epi(x, y, z), 0.9); f = S.smin(f, cord(x, y, z), 0.6);
-      f = S.smax(f, -S.cone(ax, y, z, [9, 48, 1, 2.2], [17, 50, 0, 1.6]), 1); f = S.smin(f, S.cone(ax, y, z, [9.2, 52, 4, 2.0], [9, 45, 6, 1.8]), 2);
+      f = S.smax(f, -S.cone(ax, y, z, [9, 48, 1, 2.2], [12.4, 48.8, 0.8, 1.3]), 1); f = S.smin(f, S.cone(ax, y, z, [9.2, 52, 4, 2.0], [9, 45, 6, 1.8]), 2);
       return f + 0.35 * nz1(x, y, z, 0.18) + (z > 6 && y > -20 ? 0.35 * Math.max(0, nz1(x, y, z, 0.42)) * -1.6 : 0);
     },
     m(x, y, z) { return [0, 0, cord(x, y, z) < 0.4 ? 0.95 : epi(x, y, z) < 0.5 ? 0.35 : 0]; },
     path: [[0, 52, -26], [0, 48, 1], [0, 30, 6], [0, 12, 4], [0, -8, 5], [0, -24, 5], [0, -40, 9.5], [0, -64, 11]], start: [0, 13, -27], face: [0, -0.1, 1],
     entry: { nose: { p: [0, 50, -26], d: [0, -0.1, 1] }, mouth: { p: [0, 13, -27], d: [0, -0.1, 1] }, eust: { p: [8.2, 48, 1], d: [-1, -0.2, 0.1] }, trachea: { p: [0, -46, -9], d: [0, 1, 0] }, esoph: { p: [0, -46, 10.4], d: [0, 1, 0] } },
     photo: 'throat', look: { a0: [0.42, 0.085, 0.070], a1: [0.70, 0.27, 0.215], a2: [0.72, 0.36, 0.28], skin: [0.6, 0.36, 0.25], b: [0.16, 0.19, 0.13, 0.12], f: [0.036, 0.17, 1.1, 0.22], vs: [1.0, 0.8, 0.045, 0], wet: [0.25, 1.25, 0.11, 0.3] },
-    amb: [0.036, 0.012, 0.009], fog: [0.9, 0.6, 0.5, 0.0045], bre: [0.06, 0.06], air: true, wind: 5, strands: [],
+    muc: [0, -1, 0, 0.65], mucV: 0.10, amb: [0.036, 0.012, 0.009], fog: [0.9, 0.6, 0.5, 0.0045], bre: [0.06, 0.06], air: true, wind: 5, strands: [],
     gate: { p: [0, -43, 10], w: 6, amp: -3.4, label: '食道の入口', msg: '食道の入口は しまっている。「ごくん」の しゅんかんだけ ひらく', swallow: 1 },
     dirt: { n: 5, col: [0.66, 0.58, 0.28], size: [0.9, 1.7], ok: (x, y, z) => y > -26 && y < 44 && z > -14, name: 'たん' },
     loot: ['fishbone', 'pill'], lootOk: (x, y, z) => y > -26 && y < 14 && z > -16,
@@ -152,9 +152,9 @@ Z.trachea = (() => {
     name: '気管', en: 'Trachea / Bronchi', where: '気管と気管支', kind: 6, h: 0.8, min: [-64, -164, -15], max: [52, 9, 15.4], ao: 1.6,
     f(x, y, z) { let f = -1e9; for (const g of G) { const d = S.tube(x, y, z, g, 2); f = f < -1e8 ? d : S.smax(f, d, 1.6); } if (y > -80) f = S.smin(f, 6.2 + 0.25 * nz1(x, y, z, 0.1) - z, 3); return f - 0.62 * ring(x, y, z) + 0.2 * nz1(x, y, z, 0.2); },
     m: (x, y, z) => [0, 0, 0.62 * ring(x, y, z)],
-    path: [[0, 6, 0], [0, -40, -0.5], [0, -74, -0.5], [12, -98, 0], [22, -118, 1], [26, -138, -3], [25, -154, -7]], start: [0, 0, 0], face: [0, -1, 0.02], up: [0, 0, -1],
+    path: [[0, 6, 0], [0, -40, -0.5], [0, -74, -0.5], [12, -98, 0], [22, -118, 1], [26, -138, -3], [25, -154, -7]], start: [0, 0, 0], face: [0, -1, 0.02],
     photo: 'trachea', look: { a0: [0.50, 0.135, 0.105], a1: [0.76, 0.37, 0.29], a2: [0.76, 0.46, 0.36], skin: [0.6, 0.36, 0.25], b: [0.10, 0.12, 0.10, 0.03], f: [0.05, 0.26, 1.5, 0.5], vs: [0.85, 1.15, 0.062, 0], wet: [0.24, 1.2, 0.10, 0.25] },
-    amb: [0.036, 0.014, 0.010], fog: [0.9, 0.62, 0.52, 0.0045], bre: [0.10, 0.06], air: true, wind: 7, strands: [], esc: 1.2,
+    muc: [0, 1, 0, 0.85], mucV: 0.13, amb: [0.036, 0.014, 0.010], fog: [0.9, 0.62, 0.52, 0.0045], bre: [0.10, 0.06], air: true, wind: 7, strands: [], esc: 1.2,
     dirt: { n: 7, col: [0.62, 0.62, 0.36], size: [0.9, 1.9], ok: (x, y, z) => y < -8, name: 'たん' },
     loot: ['peanut', 'bead', 'bb'], lootOk: (x, y, z) => y < -92,
     exits: [{ to: 'alveoli', at: [25, -153, -6.6], r: 3, in: 'top', label: '肺胞へ（小さくなる）' }, { to: 'throat', at: [0, 5, 0], r: 6, in: 'trachea', label: 'のどへ もどる', back: 1 }],
@@ -170,10 +170,10 @@ Z.esoph = (() => {
     name: '食道', en: 'Esophagus', where: '食道', kind: 7, h: 0.5, min: [-11, -160, -11], max: [13, 6, 11], ao: 1.4,
     f(x, y, z) { P.near(x, y, z, o); const th = Math.atan2(z - o.cz, x - o.cx) + 0.25 * nz1(0, y, 3, 0.05), k = 0.5 + 0.5 * Math.cos(th * 6 + 0.9 * nz1(1, y, 7, 0.045)), k2 = 0.5 + 0.5 * Math.cos(th * 11 + 2); return o.r - o.d - (1.5 * k * k + 0.4 * k2) * clamp(o.r / 7, 0.3, 1) + 0.25 * nz1(x, y, z, 0.17) - 0.9 * Math.exp(-(((y + 44) / 6) ** 2)) * sstep(0, -6, x); },
     m(x, y, z) { const e = y + 141 + 2.6 * Math.sin(Math.atan2(z, x) * 5) + 2 * nz1(x, y, z, 0.2); return [0, sstep(1.2, -1.2, e), sstep(-1.2, 1.2, e) * 0.16]; },
-    path: [[0, 4, 0], [0, -6, 0], [1, -40, 1], [-1, -80, -1], [0, -124, 1], [2, -140, 1], [3, -150, 1], [4, -158, 1]], start: [0, -2, 0], face: [0, -1, 0.02], up: [0, 0, -1],
+    path: [[0, 4, 0], [0, -6, 0], [1, -40, 1], [-1, -80, -1], [0, -124, 1], [2, -140, 1], [3, -150, 1], [4, -158, 1]], start: [0, -2, 0], face: [0, -1, 0.02],
     photo: 'esoph', look: { a0: [0.56, 0.22, 0.175], a1: [0.76, 0.42, 0.345], a2: [0.76, 0.47, 0.38], skin: [0.6, 0.36, 0.25], b: [0.10, 0.12, 0.08, 0.02], f: [0.045, 0.21, 1.3, 0.5], vs: [0.75, 0.9, 0.05, 0], wet: [0.22, 1.4, 0.10, 0.25] },
-    amb: [0.040, 0.018, 0.013], fog: [0.9, 0.7, 0.6, 0.005], bre: [0.08, 0.10], air: true, strands: [], sink: 1.5,
-    gate: { p: [2, -140, 1], w: 7, amp: -3.4, label: '噴門', msg: '噴門（胃の入口）が しまっている。食べものの波を まとう', swallow: 1 },
+    muc: [0, -1, 0, 0.35], mucV: 0.10, amb: [0.040, 0.018, 0.013], fog: [0.9, 0.7, 0.6, 0.005], bre: [0.08, 0.10], air: true, strands: [], sink: 1.5,
+    gate: { p: [2, -140, 1], w: 7, amp: -3.4, label: '噴門', msg: '噴門（胃の入口）が しまっている。「ごくん」と のみこむ 波を まとう', swallow: 1 },
     dirt: { n: 5, col: [0.70, 0.60, 0.40], size: [0.9, 1.6], ok: (x, y, z) => y < -8 && y > -130, name: '食べかす' },
     loot: ['pill', 'battery'], lootOk: (x, y, z) => y < -20 && y > -125,
     exits: [{ to: 'stomach', at: [4, -156, 1], r: 6, in: 'top', label: '胃へ' }, { to: 'throat', at: [0, 3, 0], r: 4, in: 'esoph', label: 'のどへ もどる', back: 1 }],
@@ -193,9 +193,9 @@ Z.stomach = (() => {
       let f = o.r - o.d; f = S.smax(f, -S.ell(x, y, z, 22, 27, 0, 25, 21, 23), 8); f = S.smax(f, S.tube(x, y, z, C, 3), 4); return (f - am * Math.pow(rg, 1.6)) * 0.86 + 0.5 * nz1(x, y, z, 0.11) + 0.9 * k;
     },
     m: (x, y, z) => [0, 0, y > 33 ? 0.1 : 0],
-    path: [[-6, 46, 0], [2, 30, 0], [12, 12, 0], [19, -10, 0], [20, -28, 0], [10, -56, 3], [-12, -72, 5], [-36, -67, 5], [-50, -60, 5], [-60, -56, 5], [-74, -52, 5]], start: [1, 31, 0], face: [0.5, -0.85, 0.1], up: [0, 0, -1],
+    ups: { stand: [0, 1, 0], lie: [0, 0, 1], left: [-1, 0, 0] }, path: [[-6, 46, 0], [2, 30, 0], [12, 12, 0], [19, -10, 0], [20, -28, 0], [10, -56, 3], [-12, -72, 5], [-36, -67, 5], [-50, -60, 5], [-60, -56, 5], [-74, -52, 5]], start: [1, 31, 0], face: [0.5, -0.85, 0.1],
     photo: 'stomach', look: { a0: [0.47, 0.115, 0.070], a1: [0.73, 0.31, 0.215], a2: [0.75, 0.39, 0.27], skin: [0.6, 0.36, 0.25], b: [0.13, 0.18, 0.13, 0.16], f: [0.017, 0.085, 0.75, 0.10], vs: [0.45, 0.7, 0.026, 0], wet: [0.24, 1.35, 0.11, 0.3] },
-    amb: [0.036, 0.013, 0.007], fog: [0.95, 0.66, 0.48, 0.0035], bre: [0.25, 0.12], air: true, strands: [], lamp: 2.2, liq: { y: -53, d: 0.045, c: [0.78, 0.66, 0.22], w: 0.35, q: [-14, 2, 72], acid: 1 },
+    muc: [0, -1, 0, 0.70], mucV: 0.05, amb: [0.036, 0.013, 0.007], fog: [0.95, 0.66, 0.48, 0.0035], bre: [0.25, 0.12], air: true, strands: [], lamp: 2.2, liq: { y: -53, d: 0.040, c: [0.84, 0.78, 0.48], w: 0.35, q: [-14, 2, 72], acid: 1 },
     gate: { p: [-58, -56.8, 5], w: 8, amp: -3.4, label: '幽門', msg: '幽門（胃の出口）が しまっている。胃が 波うつと 少しだけ ひらく' },
     dirt: { n: 5, col: [0.60, 0.50, 0.26], size: [1.2, 2.4], ok: (x, y, z) => y < 5 && y > -50, name: 'こびりついた食べかす' },
     loot: ['coin', 'button', 'filling', 'battery', 'ring'], lootOk: (x, y, z, n) => y < -30 && n[1] > 0.2 && x > -44,
@@ -209,7 +209,7 @@ Z.stomach = (() => {
 Z.gut = (() => {
   const T = [[0, 0, -8, 9], [0, 0, 6, 12], [5, -5, 34, 12.5], [-5, -11, 66, 12.5], [7, -6, 100, 12.5], [0, -15, 134, 12.5], [-9, -12, 170, 12.5], [-9, -10, 184, 12]], P = new Path(T, 6), o = {}, r = rng(5), F = [...Array(30)].map(() => [r() * TAU, 0.9 + r() * 1.6, 2.6 + r() * 2.2, r() * 2 - 1]);
   return {
-    name: '小腸', en: 'Small intestine', where: '十二指腸から小腸', kind: 9, h: 0.62, min: [-24, -30, -8], max: [22, 10, 182], ao: 1.8, T,
+    name: '小腸', en: 'Small intestine', where: '十二指腸から小腸', kind: 9, ups: { stand: [0, 1, 0] }, h: 0.62, min: [-24, -30, -8], max: [22, 14, 182], ao: 1.8, T,
     f(x, y, z) {
       P.near(x, y, z, o); const h = o.r - o.d, th = Math.atan2(y - o.cy, x - o.cx), i = Math.round((o.s - 14) / 7.6); let f = h + 0.35 * nz1(x, y, z, 0.13);
       for (let k = i - 1; k <= i + 1; k++) { if (k < 0 || k > 22) continue; const g = F[k]; let da = Math.abs(((th - g[0]) % TAU + TAU * 1.5) % TAU - Math.PI); const hh = g[2] * sstep(g[1] + 0.75, g[1], da); if (hh < 0.05) continue; const ds = o.s - 14 - k * 7.6 - g[3] - 1.1 * Math.sin(th * 1.3 + k) - 0.35 * h * 0.3; f = S.smin(f, Math.hypot(ds, Math.max(h - hh, 0)) - 0.98, 1.3); }
@@ -218,7 +218,7 @@ Z.gut = (() => {
     m: (x, y, z) => [0, 0, 0],
     path: [[0, 0, -6], [0, 0, 6], [5, -5, 34], [-5, -11, 66], [7, -6, 100], [0, -15, 134], [-9, -12, 170], [-9, -10, 180]], start: [0, 0, -1], face: [0, 0, 1],
     photo: 'gut', look: { a0: [0.50, 0.155, 0.085], a1: [0.74, 0.36, 0.215], a2: [0.74, 0.42, 0.22], skin: [0.6, 0.36, 0.25], b: [0.14, 0.18, 0.22, 0.16], f: [0.045, 0.22, 1.2, 0.55], vs: [0.4, 0.7, 0.05, 0], wet: [0.34, 0.9, 0.16, 0.3] },
-    amb: [0.040, 0.016, 0.009], fog: [0.95, 0.72, 0.36, 0.011], bre: [0.12, 0.08], air: true, thin: 0.5, drift: 1.6,
+    muc: [0, 0, 1, 0.45], mucV: 0.10, amb: [0.040, 0.016, 0.009], fog: [0.95, 0.72, 0.36, 0.011], bre: [0.12, 0.08], air: true, thin: 0.5, drift: 1.6,
     strands: [{ type: 1, dens: 10, len: [0.6, 1.05], r: 0.115, bend: 0.16, c0: [0.60, 0.22, 0.15], c1: [0.86, 0.52, 0.38], tilt: [0, 0, 0], ok: () => true }],
     dirt: { n: 6, col: [0.52, 0.42, 0.14], size: [1, 1.9], ok: (x, y, z) => z > 8 && z < 170, name: '食べかす' },
     loot: ['corn1', 'bead', 'bb', 'pill'], lootOk: (x, y, z) => z > 20,
@@ -237,40 +237,45 @@ const Photo = {
   of(z) { const k = this.on && this.key(z); return k && this.cache.get(k) || null; },
 };
 // 場所を組み立てる（一度作ったら取っておく。古いものから捨てる）
+// 任務で 中身が かわる 場所（肺炎で 液が たまった 肺胞 など）：もとの 場所に over を かさねる
+const zoneOf = id => { const d = G.mis && G.mis.d; return d && d.over && d.zone === id ? Object.assign(Object.create(Z[id]), d.over) : Z[id]; };
 const World = {
-  cache: new Map(),
+  cache: new Map(), doing: {}, // doing：いま 作っている とちゅうの 場所（同じ場所を 何回も たのまない）
   async get(id) {
     const w = this.cache.get(id); if (w) { this.cache.delete(id); this.cache.set(id, w); return w; }
-    const j = this.job; if (j) { if (j.id === id) { j.bg = false; Slice.flush(); return j.p; } if (!Crew.ok) { j.abort = true; Slice.flush(); await j.p; } } return this.build(id);
+    const j = this.job; if (j) { if (j.id === id) { j.bg = false; Slice.flush(); return j.p; } if (!Crew.ok) { j.abort = true; Slice.flush(); await j.p; } } return this.cache.get(id) || this.doing[id] || (this.doing[id] = this.build(id).finally(() => { delete this.doing[id]; }));
   },
   // 遊んでいる間に 裏で 作っておく
-  prefetch(id, ms = 5) { if (!id || !Z[id] || this.cache.has(id) || this.job || G.busy || G.starting) return; const j = this.job = { id, bg: true, ms }; j.p = this.build(id, j).catch(e => { if (e !== j) console.error(e); return null; }).finally(() => { if (this.job === j) this.job = null; }); },
+  prefetch(id, ms = 5) { if (!id || !Z[id] || this.cache.has(id) || this.doing[id] || this.job || G.busy && !Near.L.length || G.starting) return; const j = this.job = { id, bg: true, ms }; j.p = this.build(id, j).catch(e => { if (e !== j) console.error(e); return null; }).finally(() => { if (this.job === j) this.job = null; }); },
   async build(id, job, pre) {
-    const z = Z[id], ph = Photo.load(z), g = await (pre || Crew.shape(id)) || await shapeOf(z, job); if (this.cache.has(id)) return this.cache.get(id); const w = { id, z, F: g.F, path: new Path(z.path, 2), tris: g.m.i.length / 3 };
-    w.gl = R.mesh(g.m); w.strands = z.strands.map((s, i) => ({ s, cells: g.cells[i] })); w.pts = g.pts; // pts：宝・よごれを置くための、壁の点
-    await ph; this.cache.set(id, w); if (this.cache.size > (touch ? 3 : 4)) for (const k of this.cache.keys()) if (k !== id && !(G.W && G.W.id === k)) { this.cache.get(k).gl.free(); this.cache.delete(k); break; }
+    const z = Z[id], ph = Photo.load(z), g = await (pre || Crew.shape(id)) || await shapeOf(z, job); if (this.cache.has(id)) return this.cache.get(id); const w = { id, z: zoneOf(id), F: g.F, path: new Path(z.path, 2), tris: g.m.i.length / 3, liqs: g.liqs };
+    w.gl = await R.meshOf(g.m); w.strands = z.strands.map((s, i) => ({ s, cells: g.cells[i] })); w.pts = g.pts; // pts：宝・よごれを置くための、壁の点
+    await ph; this.cache.set(id, w); if (this.cache.size > (touch ? 4 : 6)) for (const [k, o] of this.cache) if (k !== id && !(G.W && G.W.id === k) && !Near.L.some(n => n.w === o)) { o.gl.free(); if (o.cel) for (const c of o.cel.L) { c.m.free(); c.ml.free(); } this.cache.delete(k); break; }
     return w;
   },
 };
-// 形づくりの 計算係（別スレッド）。使えない所では null を返し、画面の側で 作る
+// 裏かたの 計算係（別スレッド）。使えない所では null を返し、画面の側で 作る
 const Crew = {
   ok: typeof Worker !== 'undefined' && typeof document !== 'undefined' && location.protocol !== 'file:' && !/[?&]crew=0/.test(location.search), free: [], n: 0, max: 2, wait: [],
-  shape(id) {
+  ask(msg) {
     if (!this.ok) return Promise.resolve(null);
     return new Promise(res => {
       const run = k => {
-        const end = r => { clearTimeout(tm); k.onmessage = k.onerror = null; const nx = this.wait.shift(); if (nx) nx(k); else this.free.push(k); res(r); };
-        k.onmessage = e => { const d = e.data; if (d.err) { console.warn('worker', d.err); end(null); return; } d.F.f = Z[id].f; Object.setPrototypeOf(d.F, Field.prototype); end(d); };
-        const bad = () => { this.ok = false; k.terminate(); this.wait.splice(0).forEach(f => f(null)); clearTimeout(tm); res(null); }; k.onerror = e => { e.preventDefault && e.preventDefault(); bad(); }; const tm = setTimeout(bad, 60000); k.postMessage(id);
+        if (!k || !this.ok) { res(null); return; } const end = r => { clearTimeout(tm); k.onmessage = k.onerror = null; const nx = this.wait.shift(); if (nx) nx(k); else this.free.push(k); res(r); };
+        k.onmessage = e => { const d = e.data; if (d.err) console.warn('worker', d.err); end(d.err ? null : d); };
+        const bad = () => { this.ok = false; k.terminate(); this.wait.splice(0).forEach(f => f(null)); clearTimeout(tm); res(null); }; k.onerror = e => { e.preventDefault && e.preventDefault(); bad(); }; const tm = setTimeout(bad, 60000); k.postMessage(msg);
       };
-      const go = k => { if (k) run(k); else res(null); };
-      if (this.free.length) go(this.free.pop()); else if (this.n < this.max) { this.n++; try { go(new Worker('src/worker.js?v=' + ((window.TAINAI || {}).build || 'dev') + (touch ? '&touch=1' : ''))); } catch (e) { this.ok = false; res(null); } } else this.wait.push(go);
+      if (this.free.length) run(this.free.pop()); else if (this.n < this.max) { this.n++; try { run(new Worker('src/worker.js?v=' + ((window.TAINAI || {}).build || 'dev') + (touch ? '&touch=1' : ''))); } catch (e) { this.ok = false; res(null); } } else this.wait[msg.id ? 'unshift' : 'push'](run); // 場所の 形を 先に（つなぎ目で 待たせない）
     });
+  },
+  async shape(id) {
+    const d = await this.ask({ id }); if (!d) return null; d.F.f = Z[id].f; Object.setPrototypeOf(d.F, Field.prototype); d.cells = d.cells.map(([K, N, D]) => { const m = new Map(); let o = 0; for (let i = 0; i < K.length; i++) { m.set(K[i], D.subarray(o, o + N[i])); o += N[i]; } return m; });
+    const P = d.pts; d.pts = []; for (let i = 0; i < P.length; i += 7) d.pts.push({ p: [P[i], P[i + 1], P[i + 2]], n: [P[i + 3], P[i + 4], P[i + 5]], ao: P[i + 6] }); return d;
   },
 };
 async function shapeOf(z, job) {
-  const F = await new Field(z.f, z.min, z.max, z.h * (touch && z.hk || 1)).build(job), m = await F.mesh(z.m, z.ao, 1, job), w = { z, F, path: new Path(z.path, 2) }, r = rng(z.name.length * 977 + 13), cells = [];
-  for (const s of z.strands) cells.push(s.gen ? binned(s.gen(w)) : await scatter(m, s, r, job)); return { F, m, cells, pts: pickPoints(m, r) };
+  const F = await new Field(z.f, z.min, z.max, z.h * (touch && z.hk || 1)).build(job), m = cutPorts(z, await F.mesh(z.m, z.ao, 1, job)), w = { z, F, path: new Path(z.path, 2) }, r = rng(z.name.length * 977 + 13), cells = [];
+  for (const s of z.strands) cells.push(s.gen ? binned(s.gen(w)) : await scatter(m, s, r, job)); chunk(m, 13); if (z.liq) for (const p in POSE) Liq.of(w, upOf(z, p)); /* たまる液の 高さも 先に 計算しておく */ return { F, m, cells, pts: pickPoints(m, r), liqs: w.liqs };
 }
 // 壁の上に毛や絨毛を散らす（4mm の升ごとにまとめる）
 async function scatter(m, s, r, job) {

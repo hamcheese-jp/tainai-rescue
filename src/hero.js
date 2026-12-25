@@ -51,7 +51,13 @@ const Hero = {
     const o = 16 + n * 20; return { v, i: wide ? new Uint32Array(b.slice(o, o + ni * 4)) : Uint32Array.from(new Uint16Array(b.slice(o, o + ni * 2))) };
   },
   async build(pre) {
-    const g = await (pre || this.baked()).catch(() => this.geo()); this.meshes = [R.mesh({ v: g.v, i: g.i, skin: 1 }), R.mesh(this.gun())];
+    const g = await (pre || this.baked()).catch(() => this.geo()); this.meshes = [R.mesh({ v: g.v, i: g.i, skin: 1 }), R.mesh(this.gun())]; this.meshL = [R.sub(this.meshes[0], this.thin(g, 0.021)), this.meshes[1]];
+  },
+  // 少し はなれて 見るとき用の、面の 少ない 形：近い 点どうしを 1つに まとめる
+  thin(g, c) {
+    const v = g.v, n = v.length / 18, S = new Map(), cl = new Int32Array(n); for (let i = 0; i < n; i++) { const o = i * 18, k = (Math.floor(v[o] / c + 100)) + 256 * (Math.floor(v[o + 1] / c + 20) + 256 * Math.floor(v[o + 2] / c + 100)) + 16777216 * Math.round(v[o + 6]); let q = S.get(k); if (!q) S.set(k, q = { id: S.size, x: 0, y: 0, z: 0, n: 0, r: 0, d: 1e9 }); q.x += v[o]; q.y += v[o + 1]; q.z += v[o + 2]; q.n++; cl[i] = q.id; }
+    const Q = [...S.values()]; for (let i = 0; i < n; i++) { const o = i * 18, q = Q[cl[i]], d = (v[o] - q.x / q.n) ** 2 + (v[o + 1] - q.y / q.n) ** 2 + (v[o + 2] - q.z / q.n) ** 2; if (d < q.d) { q.d = d; q.r = i; } }
+    const I = []; for (let t = 0; t < g.i.length; t += 3) { const a = cl[g.i[t]], b = cl[g.i[t + 1]], d = cl[g.i[t + 2]]; if (a !== b && b !== d && a !== d) I.push(Q[a].r, Q[b].r, Q[d].r); } return new Uint32Array(I);
   },
 
   // 針を飛ばす 小さな銃（骨18）：筒が +z
@@ -69,25 +75,25 @@ const Hero = {
 
   // s：{ p:腰の少し上, f:体の向き, u:上, aim:見ている向き, sp:速さ, mode:'walk'|'air'|'swim'|'crawl'|'ride'|'hold', act }
   pose(s, t, dt) {
-    const J = this.J, mode = s.mode, swim = mode === 'swim', crawl = mode === 'crawl', ride = mode === 'ride', hold = mode === 'hold', run = clamp(s.sp / 11, 0, 1), go = clamp(s.sp / 2, 0, 1), k = Math.min(1, dt * 9);
-    this.sw += ((swim ? 1 : 0) - this.sw) * k; this.air += ((mode === 'air' ? 1 : 0) - this.air) * k; const tgt = swim ? lerp(0.45, 1.35, clamp(s.sp / 5, 0, 1)) : crawl ? 1.32 : ride ? 0.05 : hold ? 0.75 : 0.03 + 0.24 * run; this.inc += (tgt - this.inc) * Math.min(1, dt * 7); this.recoil = Math.max(0, this.recoil - dt * 5);
+    const J = this.J, mode = s.mode, swim = mode === 'swim', crawl = mode === 'crawl', ride = mode === 'ride', climb = mode === 'climb', hold = mode === 'hold' || climb, run = clamp((s.sp - 3.6) / 5, 0, 1), go = clamp(s.sp / 2, 0, 1), k = Math.min(1, dt * 9);
+    this.sw += ((swim ? 1 : 0) - this.sw) * k; this.air += ((mode === 'air' ? 1 : 0) - this.air) * k; const tgt = swim ? lerp(0.45, 1.35, clamp(s.sp / 5, 0, 1)) : crawl ? 1.32 : ride ? 0.05 : climb ? 0.10 : hold ? 0.75 : 0.03 + 0.24 * run; this.inc += (tgt - this.inc) * Math.min(1, dt * 7); this.recoil = Math.max(0, this.recoil - dt * 5);
     this.ph += swim ? dt * lerp(2.4, 8, clamp(s.sp / 9, 0, 1)) : s.sp * dt * TAU / lerp(1.9, 3.3, run) * (crawl ? 1.6 : 1); const ph = this.ph, W = 1 - this.sw;
     const f = V.norm(s.f); let u = V.norm(V.sub(s.u, V.mul(f, V.dot(s.u, f)))); const ci = Math.cos(this.inc), si = Math.sin(this.inc), rl = s.roll || 0; if (rl) { const r = V.cross(f, u); u = V.norm(V.mad(V.mul(u, Math.cos(rl)), r, Math.sin(rl))); }
-    const by = V.mad(V.mul(f, si), u, ci), bz = V.mad(V.mul(f, ci), u, -si), bx = V.cross(by, bz), bob = W * (0.028 * Math.abs(Math.sin(ph)) * go - (hold ? 0.25 : ride ? 0.40 : 0)), root = M.mul(M.basis(s.p, bx, by, bz, this.K), M.trs(-this.C[0], -this.C[1] + bob, -this.C[2]));
+    const by = V.mad(V.mul(f, si), u, ci), bz = V.mad(V.mul(f, ci), u, -si), bx = V.cross(by, bz), bob = W * (0.028 * Math.abs(Math.sin(ph)) * go - (climb ? 0 : hold ? 0.25 : ride ? 0.40 : 0)), root = M.mul(M.basis(s.p, bx, by, bz, this.K), M.trs(-this.C[0], -this.C[1] + bob, -this.C[2]));
     const L = d => [V.dot(d, bx), V.dot(d, by), V.dot(d, bz)], aim = L(s.aim), O = Array(19), breathe = Math.sin(t * 1.9) * 0.012, tw = Math.sin(ph) * lerp(0.10, 0.20, run) * go * W;
     O[0] = this.about([0, 1.0, 0], M.ry(-tw)); O[1] = this.about([0, 1.10, 0], M.mul(M.rx(0.03 + breathe - 0.10 * this.sw), M.ry(tw + this.sw * -Math.sin(ph) * 0.15)));
     const hp = clamp(Math.atan2(aim[1], Math.max(aim[2], 0.05)), -0.8, 1.25), hy = clamp(aim[0], -0.9, 0.9); O[2] = M.mul(O[1], this.about(J.neck, M.mul(M.ry(hy * 0.8), M.rx(-hp * 0.85))));
     [[1, 9], [-1, 12]].forEach(([q0, i]) => {
       const mx = p => [p[0] * q0, p[1], p[2]], q = ph + (q0 > 0 ? 0 : Math.PI), A = lerp(0.42, 0.80, run) * go; let th = -A * Math.sin(q) - 0.10 * go, kn = 0.06 + Math.max(0, Math.cos(q)) ** 1.3 * lerp(0.75, 1.45, run) * go + 0.18 * run, an = -(th + kn) * 0.85 + Math.max(0, -Math.sin(q)) * 0.45 * go;
-      if (crawl) { th = -0.5 - 0.35 * Math.sin(q); kn = 1.4 + 0.3 * Math.cos(q); an = 0.6; } if (ride) { th = -1.35; kn = 1.45; an = -0.1; } if (hold) { th = -1.35 + q0 * 0.25; kn = 1.7; an = -0.45; }
+      if (crawl) { th = -0.5 - 0.35 * Math.sin(q); kn = 1.4 + 0.3 * Math.cos(q); an = 0.6; } if (ride) { th = -1.35; kn = 1.45; an = -0.1; } if (climb) { th = -0.95 - 0.5 * Math.sin(q) * go; kn = 1.45 + 0.35 * Math.sin(q) * go; an = -0.35; } else if (hold) { th = -1.35 + q0 * 0.25; kn = 1.7; an = -0.45; }
       const a = this.air; th = lerp(th, q0 > 0 ? -0.75 : 0.15, a); kn = lerp(kn, q0 > 0 ? 1.05 : 0.55, a); an = lerp(an, 0.35, a); const w = this.sw; th = lerp(th, -0.10 + 0.42 * Math.sin(q), w); kn = lerp(kn, 0.25 + 0.4 * Math.max(0, Math.sin(q - 1.1) + 0.3), w); an = lerp(an, 1.0, w);
       O[i] = M.mul(O[0], this.about(mx(J.hip), M.mul(M.rz(q0 * (ride ? 0.32 : 0.03)), M.rx(th)))); O[i + 1] = M.mul(O[i], this.about(mx(J.kn), M.rx(kn))); O[i + 2] = M.mul(O[i + 1], this.about(mx(J.an), M.rx(an)));
     });
     const la = V.dist(J.sh, J.el), lb = V.dist(J.el, J.wr);
     const arm = (q, T, pole, i) => { const mx = p => [p[0] * q, p[1], p[2]], S0 = M.pt(O[1], mx(J.sh)), [e, w] = this.limb(S0, T, la, lb, pole), dU = V.sub(mx(J.el), mx(J.sh)), dF = V.sub(mx(J.wr), mx(J.el)); O[i] = M.mul(M.mul(M.trs(...S0), this.arc(dU, V.sub(e, S0))), M.trs(...V.mul(mx(J.sh), -1))); O[i + 1] = M.mul(M.mul(M.trs(...e), this.arc(dF, V.sub(w, e))), M.trs(...V.mul(mx(J.el), -1))); O[i + 2] = O[i + 1]; return w; };
     const SR = M.pt(O[1], [-J.sh[0], J.sh[1], J.sh[2]]), SL = M.pt(O[1], J.sh), up = L(u), rdy = clamp(s.aimT || 0, 0, 1), sg = Math.sin(ph);
-    const low = V.add(SR, [0.02, -0.40 + 0.03 * Math.abs(sg) * go, 0.26 + 0.05 * sg * go]), hi = V.mad(V.mad(V.mad(SR, aim, 0.40 - 0.12 * this.recoil), up, -0.04 + 0.06 * this.recoil), [1, 0, 0], 0.08), wr = arm(-1, V.lerp(low, hi, Math.max(rdy, this.sw * 0.6)), [-0.7, -0.7, -0.4], 6);
-    let TL; if (s.act === 'clean') TL = V.mad(V.mad(SL, aim, 0.42), V.norm([Math.sin(t * 17), Math.cos(t * 13), 0]), 0.11); else if (hold || crawl) TL = V.add(SL, [0.06, -0.24, 0.32 + (crawl ? 0.10 * Math.cos(ph) : 0)]); else if (ride) TL = V.add(SL, [0.10, -0.40, 0.12]); else { const sA = -sg * lerp(0.16, 0.30, run) * go; TL = V.add(SL, [0.06 + 0.03 * run, -0.44 + 0.16 * run + 0.05 * Math.abs(sA), sA + 0.04 + 0.12 * run]); TL = V.lerp(TL, V.add(SL, [0.34, 0.10, 0.12]), this.air); TL = V.lerp(TL, V.add(SL, [0.16 + 0.20 * Math.sin(ph * 0.5), 0.12 + 0.28 * Math.cos(ph * 0.5), 0.22]), this.sw); } arm(1, TL, [0.7, -0.3, -0.7], 3);
+    const low = climb ? V.add(SR, [0.04, 0.22 + 0.24 * sg * go, 0.30]) : V.add(SR, [0.02, -0.40 + 0.03 * Math.abs(sg) * go, 0.26 + 0.05 * sg * go]), hi = V.mad(V.mad(V.mad(SR, aim, 0.40 - 0.12 * this.recoil), up, -0.04 + 0.06 * this.recoil), [1, 0, 0], 0.08), wr = arm(-1, V.lerp(low, hi, Math.max(rdy, this.sw * 0.6)), [-0.7, -0.7, -0.4], 6);
+    let TL; if (s.act === 'clean') TL = V.mad(V.mad(SL, aim, 0.42), V.norm([Math.sin(t * 17), Math.cos(t * 13), 0]), 0.11); else if (climb) TL = V.add(SL, [-0.04, 0.22 - 0.24 * sg * go, 0.30]); else if (hold || crawl) TL = V.add(SL, [0.06, -0.24, 0.32 + (crawl ? 0.10 * Math.cos(ph) : 0)]); else if (ride) TL = V.add(SL, [0.10, -0.40, 0.12]); else { const sA = -sg * lerp(0.16, 0.30, run) * go; TL = V.add(SL, [0.06 + 0.03 * run, -0.44 + 0.16 * run + 0.05 * Math.abs(sA), sA + 0.04 + 0.12 * run]); TL = V.lerp(TL, V.add(SL, [0.34, 0.10, 0.12]), this.air); TL = V.lerp(TL, V.add(SL, [0.16 + 0.20 * Math.sin(ph * 0.5), 0.12 + 0.28 * Math.cos(ph * 0.5), 0.22]), this.sw); } arm(1, TL, [0.7, -0.3, -0.7], 3);
     const gd = V.norm(V.lerp([0.12, -0.35, 1], aim, Math.max(rdy, this.sw * 0.6))), gx = V.norm(V.cross([0, 1, 0.02], gd)), gy = V.cross(gd, gx); O[18] = M.basis(V.mad(wr, gd, 0.05), gx, gy, gd);
     for (let i = 0; i < 19; i++) this.bones.set(M.mul(root, O[i] || M.id()), i * 16);
     const Wp = (i, p) => M.pt(this.bones.subarray(i * 16, i * 16 + 16), p); this.lamp = Wp(2, [0, 1.745, 0.17]); this.mouth = Wp(2, [0, 1.585, 0.12]); this.muzzle = Wp(18, [0, 0.03, 0.66]); this.feet = Wp(0, [0, 0.0, 0]);

@@ -75,7 +75,7 @@ Z.alveoli = (() => {
   for (let i = 0; i < 8; i++) { const s = 14 + i * 7.6, a = P.at(s), x = V.norm(V.cross([0, 1, 0], a.d)), y = V.cross(a.d, x); for (let j = 0; j < 6; j++) { const g = (j + (i % 2) * 0.5) / 6 * TAU + (r() - 0.5) * 0.25, q = 8.7 + r() * 1.2; B.push([...V.mad(V.mad(a.p, x, Math.cos(g) * q), y, Math.sin(g) * q), 5.6 + r() * 0.8]); } } { const a = P.at(P.len - 3); B.push([...V.mad(a.p, a.d, 5), 6.4]); }
   const last = B[B.length - 1], gate = V.mad(last, V.norm(V.sub(last, P.at(P.len - 6).p)), 4.6);
   return {
-    hk: 1.15, name: '肺胞', en: 'Alveoli', where: '肺の いちばん おく', size: 0.04, kind: 12, h: 0.42, min: [-20, -18, -8], max: [20, 20, 82], ao: 1.4,
+    hk: 1.15, name: '肺胞', en: 'Alveoli', where: '肺の いちばん おく', size: 0.04, kind: 12, inh: true, ups: { stand: [0, 1, 0] }, h: 0.42, min: [-20, -18, -8], max: [20, 20, 82], ao: 1.4,
     f(x, y, z) { P.near(x, y, z, o); let a = -99, b = -99; for (const q of B) { if (Math.abs(q[2] - z) > 9) continue; const d = q[3] - Math.hypot(x - q[0], y - q[1], z - q[2]); if (d > a) { b = a; a = d; } else if (d > b) b = d; } const f = S.smax(o.r - o.d + 0.5 * nz1(x, y, z, 0.2), Math.min(a, (a - b) * 0.55 - 0.34), 0.9); return f + 0.12 * nz1(x, y, z, 0.5); },
     m: () => [0, 0, 0], path: [[0, 0, -5], [0, 0, 6], [2, 1, 24], [0, 3, 42], [-3, 1, 60], gate], start: [0, 0, 1], face: [0, 0, 1], entry: { capillary: { p: V.lerp(gate, last, 0.6), d: V.norm(V.sub(last, gate)) } },
     look: { a0: [0.60, 0.20, 0.17], a1: [0.86, 0.52, 0.46], a2: [0.86, 0.56, 0.48], skin: [0.6, 0.4, 0.3], b: [0.10, 0.12, 0.10, 0.05], f: [0.07, 0.3, 1.6, 0.5], vs: [0.8, 1.2, 0.085, 0], wet: [0.22, 1.5, 0.10, 0.3], x: [0, 0, 0, 0] },
@@ -108,7 +108,7 @@ Z.vessel = (() => {
 // 流れに のって 進む物（赤血球・白血球）
 function flowEnt(k, s, sc, sp, off) {
   const w = G.W, a = w.path.at(s), g = rnd(TAU); const e = food(k, a.p, V.mul(a.d, sp), sc, { life: 1e9, g: 0, cell: 1, soft: 1, wbc: k === 'wbc' ? 1 : 0, sit: k === 'rbc' ? 0.28 : 0.8, a: g }); e.w = V.mul(V.rand(), 0.4);
-  e.ctl = (e, dt) => { if (e.chase && chase(e, dt)) return; const n = w.path.near(...e.p), t = w.path.at(n.s), c = [n.cx, n.cy, n.cz], x = V.norm(V.cross(Math.abs(t.d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], t.d)), y = V.cross(t.d, x), f = w.F.at(...c), rr = Math.max(0, f - e.r * e.s) * off, q = V.mad(V.mad(c, x, Math.cos(e.a) * rr), y, Math.sin(e.a) * rr); e.v = V.lerp(e.v, V.mad(V.mul(t.d, sp * (0.6 + 1.3 * G.hb)), V.sub(q, e.p), 2.2), Math.min(1, dt * 4)); if (G.ride === e) { e.w = V.mul(e.w, 0.95); } if (n.s > w.path.len - 4 && G.ride !== e) { const b = w.path.at(2); e.p = [...b.p]; e.a = rnd(TAU); } }; return e;
+  e.ctl = (e, dt) => { if (e.chase && chase(e, dt)) return; const n = w.path.near(...e.p), t = w.path.at(n.s), c = [n.cx, n.cy, n.cz], x = V.norm(V.cross(Math.abs(t.d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], t.d)), y = V.cross(t.d, x), f = w.F.at(...c), rr = Math.max(0, f - e.r * e.s) * off, q = V.mad(V.mad(c, x, Math.cos(e.a) * rr), y, Math.sin(e.a) * rr); e.v = V.lerp(e.v, V.mad(V.mul(t.d, sp * (0.6 + 1.3 * G.hb)), V.sub(q, e.p), 2.2), Math.min(1, dt * 4)); if (G.ride === e) { e.w = V.mul(e.w, 0.95); } if (e.mesh) { const d = t.d, l = Math.hypot(d[0], d[2]) || 1e-4; e.q = Q.axis([d[2] / l, 0, -d[0] / l], Math.acos(clamp(d[1], -1, 1)) + 0.12 * Math.sin(G.t * 2.1 + e.a)); } if (n.s > w.path.len - 4 && G.ride !== e) { const b = w.path.at(2); e.p = [...b.p]; e.a = rnd(TAU); } }; return e;
 }
 // 白血球が 追いかけてくる
 function chase(e, dt) { if (e.stun > 0) { e.stun -= dt; e.v = V.mul(e.v, Math.exp(-dt * 3)); return true; } const d = V.sub(G.p, e.p), l = V.len(d); if (l > 70) return false; let w = V.mul(d, (e.fastness || 8.6) / (l || 1)); const f = free(e.p), R0 = e.r * e.s; if (f < R0 * 1.3) w = V.mad(w, wallN(e.p), 5); e.v = V.lerp(e.v, V.add(w, V.mul(flowAt(e.p), 0.5)), Math.min(1, dt * 2.4)); e.w = V.mul(V.norm(V.cross([0.3, 1, 0], d)), 1.5); if (l < R0 + 0.8 && G.inv <= 0) { hurt(7, '白血球に つかまった'); G.inv = Math.max(G.inv, 1.7); G.v = V.mad(G.v, d, 10 / (l || 1)); e.stun = 0.9; } return true; }
@@ -153,14 +153,28 @@ Z.heart = (() => {
     m(x, y, z) { return [0, 0, leaf(x, y, z) < 1.5 ? 0.62 : y > 33 && y < 43 && x > 4 && cusp(x, y, z) < 1.2 ? 0.55 : y > 34 && x > 4 ? 0.35 : 0]; },
     path: [[-13, 54, 0], [-11, 36, 0], [-11, 20, 0], [-4, 4, 0], [4, 6, 0], [9, 20, 0], [14, 38, 0], [17, 64, 0]], start: [-13, 52, 0], face: [0.08, -1, 0.05], up: [0, 0, -1], still: true, entry: {},
     look: { a0: [0.40, 0.060, 0.040], a1: [0.64, 0.17, 0.115], a2: [0.66, 0.24, 0.16], skin: [0.6, 0.36, 0.25], b: [0.16, 0.20, 0.14, 0.05], f: [0.030, 0.13, 1.0, 0.2], vs: [0.4, 0.6, 0.03, 0], wet: [0.23, 1.45, 0.10, 0.3] },
-    amb: [0.040, 0.010, 0.007], fog: [1.0, 0.36, 0.24, 0.008], bre: [0.1, 0.3], air: false, thin: 0.35, strands: [], need: ['rbc', 'ray'], cam: 7.5,
+    amb: [0.040, 0.010, 0.007], fog: [1.0, 0.36, 0.24, 0.008], bre: [0.1, 0.3], air: false, thin: 0.35, strands: [], need: ['rbc', 'ray'], cam: 7.5, mote: 2,
     // 腱索：太さ 約1mm。細いので 形の あみめとは 別に 描く
     draw(put, C) { for (const [a, b] of L) { const p = warpPt(a.slice(0, 3)), q = warpPt(b.slice(0, 3)), d = V.sub(q, p), l = V.len(d), u = V.mul(d, 1 / l), x = V.norm(V.cross(Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], u)), r0 = a[3] * 0.85; put(C.ray, M.basis(V.mad(p, u, -0.7), V.mul(x, r0), V.mul(u, l + 1.4), V.mul(V.cross(x, u), r0)), LOOK.cord); } },
     dirt: { n: 4, col: [0.34, 0.04, 0.035], size: [1.2, 2.2], ok: (x, y, z) => y < 12, name: '血の かたまり' }, loot: ['iron', 'calc'], lootOk: (x, y, z) => y < 5,
     exits: [{ to: 'vessel', at: [17, 62, 0], r: 7.5, in: 'top', label: '大動脈 → 全身（小さくなる）' }],
     finds: [{ p: [-11, 24, 0], r: 9, name: '僧帽弁', txt: '2まいの うすい とびら。血が もどらないように、1日に 約10万回 開けしめする。' }, { p: [-7, 5, 3], r: 9, name: '腱索', txt: '弁を ひっぱる 細い糸。太さは 1mmほど。弁が うらがえるのを ふせいでいる。' }, { p: [2, -24, 0], r: 11, name: '肉柱', txt: '内がわの でこぼこの 筋肉。ひと打ちで 約70mL の血を 全身へ おし出す。' }],
     rage: 'palp', idle: 12, warn: 'どうきが する…',
-    live(dt) { const b = G.hb, m = G.ev ? 1.9 : 1; G.wv[0] = { m: 1, d: [0, -6, 0], p: 27, w: 13, a: 2.6 * b * m + 0.01 }; G.df[0] = { c: [-11, 18, 0], r: 8, v: [0, 2.6 * b, 0] }; const p = G.p, d = V.sub([11, 28, 0], p), l = V.len(d); if (p[0] > 3 && p[1] > 24) G.flow = [4 * b, 46 * b * m, 0]; else if (p[1] > 30) G.flow = [0, -13 * (1 - b), 0]; else G.flow = V.mul(d, b * m * 34 * Math.exp(-l / 30) / (l || 1)); if (!G.busy && G.hbt > 0.05 && G.hbt < 0.12) G.shake = Math.max(G.shake, 0.16 * m); },
+    // 血の流れ：ゆるむと 僧帽弁から 先のほうへ 入って うずを まき、縮むと 大動脈へ 出ていく
+    field(p) {
+      const B = BEAT, m = G.ev ? 1.6 : 1, y = p[1], ax = Math.hypot(p[0] + 11, p[2]); if (p[0] > 3 && y > 24) return [4 * B.out, 48 * B.out * m, 0];
+      let f = [0, -30 * B.fill * m * Math.exp(-(ax * ax) / 70) * sstep(-20, -4, y), 0]; if (y > 30) return f; const cx = p[0] + 1, cy = y + 5, q = Math.exp(-(cx * cx + cy * cy) / 420) * (0.10 + 0.55 * B.fill) * (1 - B.s); f = V.add(f, [-cy * q, cx * q, 0]);
+      const d = V.sub([11, 28, 0], p), l = V.len(d); return V.mad(f, d, B.out * m * 36 * Math.exp(-l / 30) / (l || 1));
+    },
+    live(dt) {
+      const B = BEAT, m = G.ev ? 1.15 : 1, s = B.s * m, c = 1 - B.mv; // 壁は 内がわへ、弁の輪は 先のほうへ 引きよせられる
+      G.wv[0] = { m: 1, d: [0, -10, 0], p: 27, w: 12, a: 5 * s + 0.01 }; G.wv[2] = { m: 1, d: [-11, 21, 0], p: 0, w: 9, a: -4.2 * s - 0.01 }; G.wv[3] = { m: 1, d: [14, 38, 0], p: 0, w: 4.6, a: 3.2 * (1 - B.av) + 0.01 };
+      G.df[0] = { c: [-11, 30, 0], r: 12, v: [0, -4.5 * s, 0] }; for (const k of [1, -1]) G.df[k > 0 ? 1 : 2] = { c: [-11, 17, 6 * k], r: 6, v: [0, 1.2 * c, -4.4 * k * c] };
+      const near = V.len(V.sub(G.p, [0, 0, 0])) < 70; if (near) { // 赤い すじ：血の 動きが 見えるように
+        if (B.fill > 0.1 && Math.random() < dt * 55 * B.fill) { const a = rnd(TAU), r = 5 * Math.sqrt(Math.random()); pt(9, [-11 + Math.cos(a) * r, rnd(20, 32), Math.sin(a) * r], [0, -18, 0], rnd(2.2, 4.2), 2.4, { k: 3, a: 1, grow: 1.4 }); }
+        if (B.out > 0.1 && Math.random() < dt * 55) pt(9, [rnd(-6, 12), rnd(-10, 16), rnd(-9, 9)], [0, 6, 0], rnd(2.2, 4.2), 1.6, { k: 4, a: 1, grow: 1 }); }
+      if (!G.busy && B.out > 0.2 && B.out < 0.75 && G.hbt < 0.2) G.shake = Math.max(G.shake, 0.14 * m);
+    },
   };
 })();
 
@@ -172,12 +186,12 @@ Z.capillary = (() => {
     f(x, y, z) { P.near(x, y, z, o); let f = o.r - o.d; f = S.smax(f, S.tube(x, y, z, la, 1.4), 1.6); f = S.smax(f, S.tube(x, y, z, lb, 1.4), 1.6); f = S.smax(f, S.tube(x, y, z, loop, 1.4), 1.6); const c = ((o.s % 13) + 13) % 13 - 6.5, g = Math.floor(o.s / 13) * 2.4, n = [Math.cos(g), Math.sin(g)]; f = S.smin(f, S.ell(x, y, z, o.cx + n[0] * 3.1, o.cy + n[1] * 3.1, z - c, 1.3, 1.3, 2.4), 1); return f + 0.16 * nz1(x, y, z, 0.35); },
     m(x, y, z) { P.near(x, y, z, o); const c = ((o.s % 13) + 13) % 13 - 6.5; return [0, 0, 0]; },
     path: T.map(p => p.slice(0, 3)), start: [0, 0, 2], face: [0, 0, 1], entry: { alveoli: { p: [19, 8.5, 44], d: [-0.8, -0.1, -0.6] }, gut: { p: [-21, -1.5, 74.5], d: [0.8, 0.2, -0.3] } },
-    look: cellLook({ a0: [0.60, 0.15, 0.11], a1: [0.84, 0.40, 0.31], a2: [0.86, 0.46, 0.36], f: [0.06, 0.24, 1.3, 0.016], x: [0.7, 0.3, 0, 0], cz: [1, 1, 0.4], b: [0.10, 0.14, 0.10, 0.4], wet: [0.22, 1.4, 0.11, 0.3] }), amb: [0.060, 0.018, 0.013], fog: [1.0, 0.55, 0.42, 0.016], bre: [0.03, 0.12], air: false, thin: 0.35, drift: 3.4, strands: [], need: ['wbc', 'rbc'], cells: [{ k: 'plate', mode: 'flow', n: 14, size: [0.4, 0.6], speed: 6 }, { k: 'cell', mode: 'flow', n: 24, size: [0.10, 0.18], speed: 8, col: [0.95, 0.80, 0.45, 0.4] }],
+    look: cellLook({ a0: [0.60, 0.15, 0.11], a1: [0.84, 0.40, 0.31], a2: [0.86, 0.46, 0.36], f: [0.06, 0.24, 1.3, 0.016], x: [0.7, 0.3, 0, 0], cz: [1, 1, 0.4], b: [0.10, 0.14, 0.10, 0.4], wet: [0.22, 1.4, 0.11, 0.3] }), amb: [0.060, 0.018, 0.013], fog: [1.0, 0.55, 0.42, 0.016], bre: [0.03, 0.12], air: false, thin: 0.35, drift: 3.4, strands: [], need: ['wbc', 'rbc', 'rbcp'], cells: [{ k: 'plate', mode: 'flow', n: 14, size: [0.4, 0.6], speed: 6 }, { k: 'cell', mode: 'flow', n: 24, size: [0.10, 0.18], speed: 8, col: [0.95, 0.80, 0.45, 0.4] }],
     dirt: { n: 3, col: [0.86, 0.72, 0.30], size: [0.6, 1.0], ok: () => true, name: '血管の つまり' }, loot: ['o2', 'sugar', 'horm'], lootOk: () => true, germ: 2,
     links: ['heart', 'alveoli', 'liver', 'gut'], exits: [], pre(how) { // 肺の毛細血管か、小腸の毛細血管か。血の行き先が ちがう
       const lung = !(how === 'gut' || how === 'gutv'); this.where = lung ? '肺の 毛細血管' : '小腸の 毛細血管'; this.exits = lung ? [{ to: 'heart', at: [6, -2, 110], r: 3, in: 'top', label: '肺静脈 → 左の心臓へ（大きくなる）' }, { to: 'alveoli', at: [21, 9, 46.4], r: 1.8, in: 'capillary', label: '肺胞へ（大きくなる）' }] : [{ to: 'liver', at: [6, -2, 110], r: 3, in: 'portal', label: '門脈 → 肝臓へ' }, { to: 'gut', at: [-24, -2.8, 76.5], r: 1.8, in: 'capillary', label: '小腸へ（大きくなる）' }]; },
     finds: [{ p: [6, 3, 26], r: 6, name: '毛細血管', txt: '太さ 0.005〜0.01mm。髪の毛の 10分の1ほど。赤血球は 1列になり、折れまがって 通りぬける。' }, { p: [-6, -3, 76], r: 6, name: '内皮細胞', txt: 'うすい細胞が 1まい、くるりと まるまって 管に なっている。ふくらんだ所が 核。' }],
-    rage: 'fever', idle: 12, warn: 'なんだか 熱っぽい…', begin() { for (let i = 0; i < 6; i++) flowEnt('rbc', 12 + i * 18, 1.55, 6, 0.1); },
+    rage: 'fever', idle: 12, warn: 'なんだか 熱っぽい…', begin() { for (let i = 0; i < 6; i++) { const e = flowEnt('rbc', 12 + i * 18, 1.36, 6, 0.1); e.mesh = 'rbcp'; e.w = [0, 0, 0]; } },
   };
 })();
 
@@ -215,7 +229,7 @@ Z.kidney = (() => {
 
 // 20. ぼうこう ───────────────
 Z.bladder = (() => ({
-  photo: 'bladder', name: 'ぼうこう', en: 'Urinary bladder', where: '尿を ためる ふくろ', kind: 20, big: 1.7, h: 0.86, min: [-33, -46, -31], max: [33, 30, 31], ao: 3,
+  photo: 'bladder', name: 'ぼうこう', en: 'Urinary bladder', where: '尿を ためる ふくろ', kind: 20, ups: { stand: [0, 1, 0], lie: [0, 0, 1], left: [-1, 0, 0] }, big: 1.7, h: 0.86, min: [-33, -46, -31], max: [33, 30, 31], ao: 3,
   f(x, y, z) { const w = nz1(x, y, z, 0.05), a = Math.abs(nz1(x + 9, y, z, 0.10)), b = Math.abs(nz1(x, y + 5, z, 0.13)); let f = -S.ell(x, y, z, 0, 0, 0, 30, 25, 27) + 2.4 * w - 1.5 * Math.exp(-a * 11) - 1.1 * Math.exp(-b * 13); f = S.smax(f, S.tube(x, y, z, [[0, -19, 6, 9], [0, -27, 8, 4.6], [0, -34, 9, 3.4], [0, -48, 10, 3.8]], 2), 4); for (const s of [-1, 1]) { f = S.smin(f, S.ell(x, y, z, s * 14, -10, -21, 4.4, 3, 3.4), 2); f = S.smax(f, -S.cone(x, y, z, [s * 13.4, -9.4, -17, 1.3], [s * 17, -7, -27, 1.6]), 0.8); } return f + 0.16 * nz1(x, y, z, 0.32); },
   m: () => [0, 0, 0], path: [[13.4, -8, -16], [6, 0, -8], [0, -6, 0], [0, -20, 6], [0, -30, 8.4], [0, -44, 9.8]], start: [12, -6, -13], face: [-0.7, 0.2, 0.6],
   look: { a0: [0.54, 0.19, 0.14], a1: [0.78, 0.44, 0.33], a2: [0.78, 0.52, 0.36], skin: [0.6, 0.36, 0.25], b: [0.12, 0.15, 0.10, 0.04], f: [0.03, 0.14, 1.0, 0.3], vs: [1.1, 1.0, 0.032, 0], wet: [0.23, 1.35, 0.10, 0.25] },
@@ -223,18 +237,18 @@ Z.bladder = (() => ({
   dirt: { n: 5, col: [0.80, 0.72, 0.50], size: [1.0, 2.0], ok: (x, y, z) => y > -20, name: '尿の けっしょう' }, loot: ['stone', 'stone', 'calc'], lootOk: (x, y, z) => y < 4 && y > -22,
   gate: { p: [0, -30, 8.4], w: 6.5, amp: -4, label: '出口', msg: '出口は しまっている。攻撃して おこらせるか、トイレの時間を まとう' },
   exits: [{ to: 'end', end: 'pee', at: [0, -42, 9.7], r: 3.4, label: '体の外へ（トイレ）' }, { to: 'kidney', at: [14, -8.8, -19.5], r: 1.6, in: 'top', label: '腎臓へ もどる', back: 1 }],
-  finds: [{ p: [0, 12, 0], r: 13, name: '移行上皮', txt: '厚さを かえて のびちぢみする壁。からっぽの しわしわから、約400mL まで ふくらむ。' }, { p: [13, -9, -15], r: 7, name: '尿管口', txt: '腎臓からの 2つの 出口。10秒ほどに 1回、ぴゅっと 尿が 出てくる。' }],
-  rage: 'pee', idle: 14, warn: 'トイレに 行きたい…', live(dt) { if (Math.random() < dt * 0.12) for (let i = 0; i < 14; i++) pt(3, [13.4, -9.4, -17], [rnd(-7, -2), rnd(1, 5), rnd(5, 11)], rnd(0.2, 0.6), 1.6, { g: -9, k: 0.5 }); G.pee = (G.pee || 60) - dt; if (G.pee < 0 && !G.ev && G.mode === 'play') { G.pee = 90; Host.rage('pee'); } },
+  finds: [{ p: [0, 12, 0], r: 13, name: '移行上皮', txt: '厚さを かえて のびちぢみする壁。からっぽの しわしわから、約400mL まで ふくらむ。' }, { p: [13, -9, -15], r: 7, name: '尿管口', txt: '腎臓からの 2つの 出口。それぞれ 1分に 2〜3回、数秒ずつ 尿が ふき出す。' }],
+  rage: 'pee', idle: 14, warn: 'トイレに 行きたい…', live(dt) { const J = this.jet || (this.jet = [3, 14]); for (const i of [0, 1]) { J[i] -= dt; const s = i ? -1 : 1, on = J[i] < 0 && J[i] > -3.2; if (J[i] < -3.2) J[i] = rnd(17, 26); if (on) { const k = Math.sin(-J[i] / 3.2 * Math.PI), n = Math.random() < dt * 60 * k ? 1 : 0; for (let q = 0; q < n; q++) pt(3, [s * 13.4 + rnd(-0.4, 0.4), -9.2, -16.6], [-s * rnd(9, 14) * k, rnd(3, 7) * k, rnd(12, 18) * k], rnd(0.35, 0.8), 2.4, { g: 0.6, k: 0.9, a: 0.8, grow: 0.7 }); } } if (!G.ev) G.liqY = Math.min(4, G.liqY + dt * 0.02); G.pee = (G.pee || 60) - dt; if (G.pee < 0 && !G.ev && G.mode === 'play') { G.pee = 90; Host.rage('pee'); } },
 }))();
 
 // 21. 大腸 ───────────────
 Z.colon = (() => {
   const T = [[0, 0, -10, 15], [0, 0, 8, 17], [6, 3, 45, 17.5], [-5, 6, 85, 17], [-7, -3, 125, 16.5], [3, -6, 162, 15], [4, -6, 190, 12], [4, -6, 204, 11]], P = new Path(T, 6), o = {};
   return {
-    photo: 'colon', name: '大腸', en: 'Large intestine', where: 'うんちの 工場', kind: 21, big: 1.5, h: 0.92, min: [-26, -26, -9], max: [27, 27, 200], ao: 2.8,
+    photo: 'colon', name: '大腸', en: 'Large intestine', where: 'うんちの 工場', kind: 21, ups: { stand: [0, 1, 0] }, big: 1.5, h: 0.92, min: [-26, -26, -9], max: [27, 27, 200], ao: 2.8,
     f(x, y, z) { P.near(x, y, z, o); const th = Math.atan2(y - o.cy, x - o.cx), u = o.s + 2.2 * Math.sin(th * 1.5 + 1) + 5 * Math.floor(((th / TAU + 1) * 3) % 3), c = Math.pow(0.5 + 0.5 * Math.cos(u / 19 * TAU), 7), tn = Math.pow(Math.abs(Math.cos(th * 1.5)), 6), am = sstep(4, 20, o.s) * sstep(196, 170, o.s); let f = o.r - o.d - am * (5.2 * c * (0.35 + 0.65 * (1 - tn)) + 1.1 * tn) + 0.7 * nz1(x, y, z, 0.07) + 0.2 * nz1(x, y, z, 0.24); return S.smax(f, -S.cone(x, y, z, [3, -14, 14, 2.6], [8, -24, 12, 2.0]), 1.4); },
     m: () => [0, 0, 0], path: [[0, 0, -8], ...T.slice(1, 7).map(p => p.slice(0, 3)), [4, -6, 198]], start: [0, 0, 0], face: [0, 0, 1],
-    look: { a0: [0.52, 0.17, 0.12], a1: [0.76, 0.41, 0.30], a2: [0.74, 0.46, 0.30], skin: [0.6, 0.36, 0.25], b: [0.11, 0.14, 0.12, 0.10], f: [0.028, 0.13, 1.0, 0.30], vs: [1.2, 1.1, 0.036, 0], wet: [0.22, 1.45, 0.10, 0.3] }, amb: [0.040, 0.018, 0.011], fog: [0.95, 0.70, 0.46, 0.0042], bre: [0.15, 0.10], air: true, thin: 0.45, strands: [], cam: 7, need: ['chunk'],
+    look: { a0: [0.52, 0.17, 0.12], a1: [0.76, 0.41, 0.30], a2: [0.74, 0.46, 0.30], skin: [0.6, 0.36, 0.25], b: [0.11, 0.14, 0.12, 0.10], f: [0.028, 0.13, 1.0, 0.30], vs: [1.2, 1.1, 0.036, 0], wet: [0.22, 1.45, 0.10, 0.3] }, muc: [0, 0, 1, 0.55], mucV: 0.03, amb: [0.040, 0.018, 0.011], fog: [0.95, 0.70, 0.46, 0.0042], bre: [0.15, 0.10], air: true, thin: 0.45, strands: [], cam: 7, need: ['chunk'],
     dirt: { n: 7, col: [0.34, 0.22, 0.08], size: [1.2, 2.4], ok: () => true, name: '宿便' }, loot: ['seed', 'corn1', 'coin', 'button'], lootOk: () => true,
     exits: [{ to: 'end', at: [4, -6, 196], r: 8, label: '自然な 出口' }, { to: 'gut', at: [0, 0, -8], r: 6, in: 'back', label: '小腸へ もどる', back: 1 }],
     finds: [{ p: [4, -10, 14], r: 8, name: '虫垂の入口', txt: '「もうちょう」と よばれる 小さなトンネル。よい細菌の かくれ家と 考えられている。' }, { p: [-5, 6, 85], r: 13, name: '半月ひだ', txt: 'くびれと ふくらみが つづく。約1.5m を 1日ほど かけて、水分を すいとりながら 進む。' }, { p: [3, -6, 160], r: 12, name: '腸内細菌', txt: 'およそ 40兆個の 細菌が くらす。1つは 0.001mmほどで、いまの君には 小さすぎて 見えない。' }],
@@ -249,7 +263,7 @@ Z.muscle = (() => {
   const C = []; for (let i = 0; i < 9; i++) { const p = [(r() - 0.5) * 40, (r() - 0.5) * 28, -50 + i * 12]; const t = wander(r, p, V.norm([r() - 0.5, r() - 0.5, 0.6]), 9, 4, 0.62, 0.62, 0.8); for (let k = 0; k < t.length - 1; k++) C.push([t[k], t[k + 1]]); }
   const cap = new Segs(C, 4.2, 0.4), FX = new Float64Array(F.length), FY = new Float64Array(F.length); let lz = NaN; const fib = (x, y, z) => { if (z !== lz) { lz = z; F.forEach((f, i) => { FX[i] = f[0] + 0.9 * Math.sin(z * 0.05 + f[3]); FY[i] = f[1] + 0.9 * Math.cos(z * 0.045 + f[4]); }); } let d = 9; for (let i = 0; i < F.length; i++) { const a = x - FX[i], b = y - FY[i], l = a * a + b * b, m = d + F[i][2]; if (l < m * m) d = Math.sqrt(l) - F[i][2]; } return d; };
   return {
-    hk: 1.25, name: '筋肉', en: 'Skeletal muscle', where: 'うでの 筋肉の せんい', size: 0.02, kind: 22, h: 0.74, min: [-30, -20, -57], max: [30, 20, 57], ao: 1.5,
+    hk: 1.25, name: '筋肉', en: 'Skeletal muscle', where: 'うでの 筋肉の せんい', size: 0.02, kind: 22, swim: true, h: 0.74, min: [-30, -20, -57], max: [30, 20, 57], ao: 1.5,
     f(x, y, z) { let f = Math.min(fib(x, y, z), -S.box(x, y, z, 0, 0, 0, 28, 18.5, 55.8, 4)); return S.smin(f, cap.at(x, y, z), 0.6) + 0.14 * nz1(x, y, z, 0.3); },
     m(x, y, z) { return [0, fib(x, y, z) < 0.6 ? 1 : 0, 0]; }, path: T, start: [0, 0, -49], face: [0, 0, 1],
     look: cellLook({ a0: [0.46, 0.08, 0.055], a1: [0.72, 0.24, 0.17], a2: [0.74, 0.32, 0.22], f: [0.05, 0.2, 1.2, 0.03], b: [0.08, 0.12, 0.10, 0.16], x: [0.25, 0.12, 0, 4.6], cz: [1, 1, 0.3], wet: [0.26, 1.15, 0.13, 0.25] }), amb: [0.040, 0.014, 0.010], fog: [1.0, 0.55, 0.42, 0.011], bre: [0.04, 0.10], air: true, thin: 0.3, strands: [], cells: [{ k: 'fatc', mode: 'wall', n: 12, size: [0.9, 1.6] }], need: ['wbc'],
@@ -265,7 +279,7 @@ Z.marrow = (() => {
   const r = rng(90), T = [[0, 0, -46, 11], [5, 3, -22, 13], [-5, -2, 4, 13.5], [4, 2, 28, 13], [0, 0, 46, 10]], P = new Path(T, 5), o = {}, B = [], FT = []; for (let i = 0; i < 8; i++) { const s = 8 + i * 11, a = P.at(s), g = r() * TAU, d = V.norm([Math.cos(g), Math.sin(g), (r() - 0.5) * 0.9]), c = V.mad(a.p, V.norm([Math.sin(g), -Math.cos(g), 0]), 6 + r() * 4); B.push([[...V.mad(c, d, -20), 6.2], [...c, 3.6 + r()]], [[...c, 3.6 + r()], [...V.mad(c, d, 20), 6.4]]); } for (let i = 0; i < 20; i++) { const a = P.at(8 + r() * 84), g = r() * TAU, k = 7 + r() * 5; FT.push([a.p[0] + Math.cos(g) * k, a.p[1] + Math.sin(g) * k, a.p[2], 3 + r() * 1.8]); }
   const bone = new Segs(B, 4.6, 1.5);
   return {
-    name: '骨髄', en: 'Bone marrow', where: '血を つくる 畑', size: 0.02, kind: 23, h: 0.56, min: [-23, -21, -46], max: [23, 21, 46], ao: 1.7,
+    name: '骨髄', en: 'Bone marrow', where: '血を つくる 畑', size: 0.02, kind: 23, swim: true, h: 0.56, min: [-23, -21, -46], max: [23, 21, 46], ao: 1.7,
     f(x, y, z) { P.near(x, y, z, o); let f = o.r - o.d + 3.2 * nz1(x, y, z, 0.09) + 1.0 * nz1(x, y, z, 0.24); f = S.smin(f, bone.at(x, y, z), 1); for (const q of FT) if (Math.abs(q[2] - z) < 9) f = S.smin(f, Math.hypot(x - q[0], y - q[1], z - q[2]) - q[3], 0.4); return f; },
     m(x, y, z) { if (bone.at(x, y, z) < 0.5) return [0, 0, 1]; for (const q of FT) if (Math.hypot(x - q[0], y - q[1], z - q[2]) - q[3] < 0.45) return [0, -0.9, 0.1]; return [0, 0, 0]; }, path: T.map(p => p.slice(0, 3)), start: [0, 0, -39], face: [0, 0, 1],
     look: cellLook({ a0: [0.46, 0.07, 0.055], a1: [0.70, 0.21, 0.16], a2: [0.74, 0.34, 0.26], f: [0.06, 0.24, 1.4, 0.10], b: [0.14, 0.20, 0.14, 0.6], x: [0.5, 0.5, 0, 0], wet: [0.26, 1.15, 0.13, 0.3] }), amb: [0.046, 0.018, 0.014], fog: [1.0, 0.60, 0.48, 0.011], bre: [0.03, 0.10], air: true, thin: 0.3, strands: [], need: ['wbc'],
@@ -282,7 +296,7 @@ Z.skin = (() => {
   const r = rng(17), T = [[0, 0, 0, 3.4]]; for (let i = 1; i < 15; i++) { const a = i * 1.35, k = 7 + 3 * Math.sin(i * 1.9); T.push([Math.cos(a) * k, 5 + 6 * Math.sin(i * 0.83) + i * 0.5, Math.sin(a) * k, 3.1]); } T.push([2, 18, 2, 3.0], [0, 27, 0, 2.9], [2.2, 34, 1, 2.8], [0, 40, 2.2, 2.8], [-2, 46, 0, 2.8], [0, 52, -2, 2.9], [1.4, 58, 0, 3.3], [0, 64, 0, 4.4], [0, 70, 0, 6.5]);
   const P = new Path(T, 2.4), o = {}, E = P.p[P.p.length - 1];
   return {
-    name: '皮ふ', en: 'Sweat gland', where: '汗の くだ', size: 0.01, kind: 24, h: 0.46, min: [-15, -5, -15], max: [15, 74, 15], ao: 1.2,
+    name: '皮ふ', en: 'Sweat gland', where: '汗の くだ', size: 0.01, kind: 24, swim: true, h: 0.46, min: [-15, -5, -15], max: [15, 74, 15], ao: 1.2,
     f(x, y, z) { P.near(x, y, z, o); let f = o.r - o.d; if (y > 55) f = S.smax(f, (y - 66 - 0.05 * (x * x + z * z) + 1.2 * nz1(x, y, z, 0.2)) * 0.8, 2); return f - 0.4 * (0.5 + 0.5 * Math.sin(o.s * 1.7 + 3 * nz1(x, y, z, 0.12))) * sstep(26, 20, y) + 0.2 * nz1(x, y, z, 0.4); },
     m(x, y, z) { return [sstep(44, 60, y), 0, sstep(34, 48, y) * 0.25]; }, path: T.map(p => p.slice(0, 3)).concat([[0, 73, 0]]), start: P.at(4).p, face: P.at(5).d, entry: {},
     look: cellLook({ a0: [0.56, 0.20, 0.15], a1: [0.82, 0.50, 0.38], a2: [0.84, 0.58, 0.42], skin: [0.64, 0.41, 0.29], f: [0.06, 0.24, 1.4, 0.075], b: [0.10, 0.14, 0.12, 0.6], x: [0.7, 0.45, 0, 0], wet: [0.20, 1.5, 0.10, 0.3] }),

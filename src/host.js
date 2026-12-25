@@ -5,19 +5,24 @@ const Host = {
   step(dt) {
     const z = G.W.z, k = z.kind, play = G.mode === 'play'; this.idle(dt, z, k);
     if (G.sw) this.swallow(dt, z, k); if (G.eat) this.eat(dt, z, k); if (G.ev) { const e = G.ev; e.t += dt; if (e.step(e, dt) === false) { G.ev = null; G.tool = null; G.gust = 0; G.rollT = 0; G.irr = Math.min(G.irr, 30); G.nextEat = Math.max(G.nextEat, 14); UI.alert(''); if (G.mode === 'play') UI.msg('…おさまった。いまのうちに 進もう'); } }
-    if (!play) return; if (!G.ev && !G.eat) { G.nextEat -= dt; if (G.nextEat <= 0) this.meal(); } if (!G.sw && !G.ev && !G.eat) { G.nextSw -= dt; if (G.nextSw <= 0) this.gulp(); }
+    if (!play) return; if (!G.ev && !G.eat) { G.nextEat -= dt; if (G.nextEat <= 0) this.meal(); } if (!G.sw && !G.ev && !G.eat) { G.nextSw -= dt; if (G.nextSw <= 0) this.gulp(); const w = G.t - (G.gm || -99); if (k === 7 && G.gate < 0.4 && w > 1.6 && w < 7 && V.dist(G.p, z.gate.p) < z.gate.w + 5) { G.sw = { t: 0, sec: 1 }; G.nextSw = Math.max(G.nextSw, 8); Snd.gurgle(0.6); UI.msg('食道が、のこっている物に 気づいて 波を 起こした（二次ぜん動）。波と いっしょに 胃へ', 4); } /* 物が 残って 広がると、のみこまなくても 波が 起こる */ }
     if (G.irr >= 100 && !G.ev) this.rage(); else if (G.irr > 62 && !G.warned && !G.ev) { G.warned = 1; UI.say(({ 1: '耳が むずむずする…', 2: '耳の おくが 変だ…', 3: 'は…は…', 4: '口の中に なにか いる？', 5: 'のどが イガイガする…', 6: 'むせそう…', 7: 'むねが ムカムカする…', 8: '胃が キリキリする…', 9: 'おなかが ゴロゴロする…' })[k] || z.warn, 2.4); Snd.voice([['u', 0.3, 0.9], ['-', 0.1], ['u', 0.4, 0.8]], 110, 0.5); if (k === 3) Snd.inhale(1.2); if (k === 8 || k === 9 || k === 21) Snd.gurgle(1); } if (G.irr < 40) G.warned = 0;
     // 門：いつもは とじていて、のみこむと ひらく
   },
 
   // ふだんの動き：ぜん動・舌・のどちんこ
   idle(dt, z, k) {
-    const g = z.gate; if (g) { let open = 0; if (G.sw && G.sw.t > 0.35 && G.sw.t < 3.6) open = 1; if (k === 8) { const s = G.wv[1] ? G.wv[1].p : 50; open = s < 13 ? 1 : 0; } if (G.ev && G.ev.open) open = 1; if (G.eat && G.eat.open) open = 1; if (G.mis && G.mis.carry) open = 1; G.gate += (open - G.gate) * Math.min(1, dt * 3.2); const am = Math.abs(g.amp) * (1 - G.gate); G.wv[0] = am > 0.02 ? { m: 1, d: g.p, p: 0, w: g.w * 0.72, a: am } : null; }
-    if (k === 8) { // 胃：18秒ごとに 上から出口へ波が進む
-      const w = G.wv[1] || (G.wv[1] = { m: 1, d: [-58, -57, 5], p: 88, w: 9, a: 5, push: 9 }), hard = G.ev ? 2.4 : 1; w.p -= dt * 6.4 * hard; w.a = (G.ev ? 8 : 4.6) * sstep(0, 14, w.p) * sstep(96, 70, w.p) + 0.01; w.push = 7 * sstep(60, 20, w.p) * hard; if (w.p < 1) { w.p = 98; if (Math.random() < 0.7) Snd.gurgle(0.8); } }
+    const g = z.gate; if (g) { let open = 0; if (G.gateT > 0) { open = 1; G.gateT -= dt; if (V.dist(G.p, g.p) < g.w + 6) G.gateT = Math.max(G.gateT, 1.2); } if (G.sw && G.sw.t > 0.35 && (k === 7 ? G.sw.y > -152 : G.sw.t < 3.6)) open = 1; /* 食道の 下の 門は、波が 着くまで ゆるんだまま */ if (k === 8) { for (const w of G.wv.slice(1)) if (w && w.p < 13) open = 1; } if (G.ev && G.ev.open) open = 1; if (G.eat && G.eat.open) open = 1; if (G.mis && G.mis.carry) open = 1; G.gate += (open - G.gate) * Math.min(1, dt * 3.2); const am = Math.abs(g.amp) * (1 - G.gate); G.wv[0] = am > 0.02 ? { m: 1, d: g.p, p: 0, w: g.w * 0.72, a: am } : null; }
+    if (k === 8) { // 胃：1分に 3回、上から出口へ 秒速 約2.3mmで 波が進む（MRIの 測定：2.8〜3.3回・1.7〜2.9mm）。何本かの 波が 同時に いる
+      const hard = G.ev ? 2.4 : 1, q0 = G.per; G.per += dt * 2.3 * hard; for (let i = 0; i < 3; i++) { const p = 98 - ((G.per + 58 + i * 46) % 138); if (p < 0.5) { G.wv[i + 1] = null; continue; } const w = G.wv[i + 1] || (G.wv[i + 1] = { m: 1, d: [-58, -57, 5], w: 9 }); w.p = p; w.a = (G.ev ? 8 : 4.8) * sstep(0, 14, p) * sstep(96, 66, p) + 0.01; w.push = 6 * sstep(60, 20, p) * hard; }
+      if (((G.per + 98 + 20) % 46) < ((q0 + 98 + 20) % 46) && Math.random() < 0.7) Snd.gurgle(0.8);
+      // 胃液：食べると 壁の 小さな穴から しみ出て ふえ、波が 出口へ 着くたびに 減る
+      G.juice = lerp(G.juice, G.eat ? 1 : 0.15, dt * (G.eat ? 0.5 : 0.03)); if (!G.ev && G.gate > 0.5) G.liqY = Math.max(-1.5, G.liqY - dt * 0.12); if (!G.ev) G.liqY = Math.min(9, G.liqY + dt * 0.10 * G.juice); ooze(3, 9 * G.juice + 0.8, 26, 0.5); }
     if (k === 9) { const w = G.wv[1] || (G.wv[1] = { m: 0, d: [0, 0, 1], p: -10, w: 7.5, a: 3.4, push: 9 }); w.p += dt * (G.ev ? 26 : 8.5); w.push = G.ev ? 34 : 8; if (w.p > 196) { w.p = -14; Snd.gurgle(0.7); } if (Math.random() < dt * 1.6) pt(7, [12.5, -4.6, 30], [-2, -1.4, rnd(-0.6, 0.8)], rnd(0.3, 0.7), 7, { g: -0.4, k: 0.8, a: 0.5, grow: 0.12 }); }
+    if (k === 9) { const n = G.t / 5 | 0; if (n !== G.sgn) { G.sgn = n; G.sgz = Math.round(G.p[2] / 24) * 24 + (n % 2 ? 12 : 0); } const a = 2.3 * Math.sin((G.t / 5 % 1) * Math.PI) ** 2 + 0.001; for (const i of [0, 1]) G.wv[i + 2] = { m: 0, d: [0, 0, 1], p: G.sgz - (i ? 24 : 0), w: 3.6, a }; ooze(3, 1.2, 16, 0.3); }
     if (k === 5) { const s = G.sw ? Math.sin(clamp(G.sw.t / 1.9, 0, 1) * Math.PI) : 0; G.df[0] = { c: [0, 17, -7], r: 6, v: [Math.sin(G.t * 1.1) * 0.7 + G.br * 0.2, s * 5, G.br * 1.2 + s * 9 + G.gust * -0.05] }; G.df[1] = { c: [0, -1, -6], r: 8, v: [0, -9 * s, 6.5 * s + G.br * 0.25] }; const tk = G.talk > 0 ? Math.sin(G.t * 95) * 0.35 : 0; G.df[2] = { c: [0, -35, -7], r: 7, v: [tk, -tk, 0] }; }
-    if (k === 4) { const s = G.sw ? Math.sin(clamp(G.sw.t / 1.5, 0, 1) * Math.PI) : 0, ch = G.eat && G.eat.chew ? 1 : 0; G.df[0] = { c: [0, -4, 20], r: 16, v: [Math.sin(G.t * 0.7) * (0.8 + ch * 3), Math.sin(G.t * 0.9) * 0.9 + s * 5 + (G.lash || 0) * 6, Math.sin(G.t * 0.5) * 1.2] }; G.df[1] = { c: [0, -3, 48], r: 17, v: [0, s * 6 + Math.sin(G.t * 0.6) * 0.6, 0] }; G.df[2] = { c: [0, -3, 67], r: 6, v: [Math.sin(G.t * 1.2) * 0.8, s * 4, G.br * 1.0 + s * 4] }; if (!G.eat && !G.ev) G.jawT = -0.10 + 0.018 * Math.sin(G.t * 0.55); }
+    if (k === 4) { const s = G.sw ? Math.sin(clamp(G.sw.t / 1.5, 0, 1) * Math.PI) : 0, ch = G.eat && G.eat.chew ? 1 : 0; G.df[0] = { c: [0, -4, 20], r: 16, v: [Math.sin(G.t * 0.7) * (0.8 + ch * 3), Math.sin(G.t * 0.9) * 0.9 + s * 5 + (G.lash || 0) * 6, Math.sin(G.t * 0.5) * 1.2] }; G.df[1] = { c: [0, -3, 48], r: 17, v: [0, s * 6 + Math.sin(G.t * 0.6) * 0.6, 0] }; G.df[2] = { c: [0, -3, 67], r: 6, v: [Math.sin(G.t * 1.2) * 0.8, s * 4, G.br * 1.0 + s * 4] }; if (!G.eat && !G.ev) G.jawT = jawRest() + 0.018 * Math.sin(G.t * 0.55); if (!G.ev) G.liqY = lerp(G.liqY, G.sw ? -0.9 : ch ? 1.3 : 0.2, dt * (G.sw ? 0.9 : 0.12)); ooze(3, G.eat ? 14 : 1.6, 22, 0.32); }
+    if (k === 3 || k === 5 || k === 6) ooze(3, 0.9, 16, 0.35);
     if (k === 6) { const c = G.cgh || 0; G.df[0] = { c: [0, -36, 9], r: 26, v: [0, 0, -7 * c] }; }
     if (k === 7) { const pul = G.hb * 1.5; G.df[0] = { c: [-9, -44, 0], r: 8, v: [pul, 0, 0] }; if (!G.sw) G.wv[1] = null; }
     if (k <= 2) { const c = G.eat && G.eat.chew ? Math.sin(G.eat.t * 9.2) * 0.5 + 0.5 : 0; if (k === 1) G.df[0] = { c: [3.8, 0, 5], r: 4.5, v: [-1.1 * c, 0, 0] }; }
@@ -30,7 +35,7 @@ const Host = {
     const s = G.sw; s.t += dt; const T = s.t; G.flow = [0, 0, 0];
     if (k === 2 && once(s, 'p')) { Snd.pop(); UI.msg('「ごくん」— 耳管が ひらいた！'); }
     if (k === 5) { const f = Math.sin(clamp(T / 2.6, 0, 1) * Math.PI), nearE = G.p[1] < 16 && G.p[1] > -52 && G.p[2] > -6; if (once(s, 'p')) { UI.msg('「ごくん」— 食道の入口が ひらく！'); } if (nearE && G.p[1] < 0) G.flow = [0, -30 * f, 5 * f * sstep(-20, 0, G.p[1])]; else if (nearE) G.flow = [0, -12 * f, 4 * f]; }
-    if (k === 7) { if (once(s, 'p')) { s.y = 6; } s.y -= dt * 34; G.wv[1] = { m: 0, d: [0, -1, 0], p: -s.y, w: 6.5, a: 5.2 * sstep(-158, -146, s.y), push: 36 }; if (s.y < -172) { G.sw = null; G.wv[1] = null; } return; }
+    if (k === 7) { if (once(s, 'p')) { s.y = s.sec ? Math.min(6, G.p[1] + 62) : 6; } s.y -= dt * 34; G.wv[1] = { m: 0, d: [0, -1, 0], p: -s.y, w: 6.5, a: 5.2 * sstep(-158, -146, s.y) * sstep(0, 0.5, T), push: 36 }; if (s.y < -172) { G.sw = null; G.wv[1] = null; } return; }
     if (k === 4) G.flow = [0, 0, 16 * Math.sin(clamp(T / 1.6, 0, 1) * Math.PI)]; if (T > 4) { G.sw = null; G.flow = [0, 0, 0]; }
   },
 
@@ -41,7 +46,7 @@ const Host = {
   },
   eat(dt, z, k) {
     const e = G.eat; e.t += dt; if (e.t < 0) return; if (once(e, 'a')) UI.alert(''); const T = e.t, m = e.m, drop = (p, v, o, gap) => { if (e.i < e.L.length && T > e.next && Things.cache[e.L[e.i]]) { e.next = T + gap; const f = food(e.L[e.i++], p, v, 1, o); f.q = Q.rand(); return f; } };
-    const done = (msg) => { G.eat = null; G.jawT = -0.1; if (msg) UI.msg(msg); };
+    const done = (msg) => { G.eat = null; G.jawT = jawRest(); if (msg) UI.msg(msg); };
     if (m.hot && k >= 3 && k < 9) { G.steam = Math.min(1, (G.steam || 0) + dt * 0.3); G.drop = Math.min(0.5, G.drop + dt * 0.12); if (Math.random() < dt * 6) pt(6, V.mad(G.cam, V.add(V.mul(G.camF, rnd(4, 14)), V.mul(V.rand(), 5)), 1), [0, 1, 0], rnd(3, 7), 3, { k: 0.5, grow: 1 }); } else G.steam = Math.max(0, (G.steam || 0) - dt * 0.3);
     if (k > 9) { if (T > 1.6 && once(e, 'c')) UI.msg(z.size ? `とおくで「${m.name}」を かむ音が ひびく。しばらくすると 栄養が 流れてくる` : `「${m.name}」を 食べている。体が あたたまってきた`); if (z.size && T > 4 && T < 10 && Math.random() < dt * 9) { const c = V.mad(G.p, V.rand(), rnd(4, 14)); if (free(c) > 0.4) pt(8, c, [0, 0, 0], rnd(0.2, 0.5), 2.2, { k: 2 }); } if (T > 4 && T < 10) { G.irr = Math.max(0, G.irr - dt * 3); G.hp = Math.min(100, G.hp + dt * 2.5); } if (T > 5 && once(e, 'd') && z.size) UI.msg('ブドウ糖が とどいた。体力が 少し もどる'); if (T > 10) done(); return; }
     if (k === 4) { // 口：入ってくる → かむ → のみこむ
@@ -59,7 +64,7 @@ const Host = {
   },
   bite(e) { // 歯がとじた瞬間：つぶれる
     for (const f of G.ents) { if (nearTooth(f.p, 9) || Math.random() < 0.35) { f.s *= 0.9; burst(5, f.p, 4, 7, 0.35, 2, { g: -18 }); } } if (Math.random() < 0.8) burst(3, [rnd(-14, 14), 0, rnd(14, 44)], 5, 8, 0.45, 1.6, { g: -18 });
-    const t = nearTooth(G.p, 5.4); if (t && !G.ride && G.p[1] < 6 && G.p[1] > -8) { hurt(24, '歯に かまれた'); G.v = V.mad(G.v, V.norm([-G.p[0], 0.6, 45 - G.p[2]]), 26); UI.msg('ガリッ！ 歯のあいだに いると あぶない'); }
+    const t = nearTooth(G.p, 5.4); if (t && !G.ride && G.p[1] < 6 && G.p[1] > -8) { hurt(24, '歯に かまれた'); G.nt = 0.6; /* はじき出される 間は 歯に 引っかからない */ G.v = V.mad(G.v, V.norm([-G.p[0], 0.6, 45 - G.p[2]]), 26); UI.msg('ガリッ！ 歯のあいだに いると あぶない'); }
   },
 
   // ── 暴れる ──
@@ -105,6 +110,6 @@ async function finish(k) {
   if (G.mode === 'end' || G.mis && Mission.finish(k)) return; G.mode = 'end'; G.busy = true; const lost = k === 'lost'; if (lost) { G.coin = Math.floor(G.coin / 2); } await UI.fade(1, k === 'exit' ? 1500 : 700); G.ev = null; G.eat = null; G.tool = null; G.gust = 0; G.reflux = null; Save.d.coin += G.coin; Save.d.dives++; if (!lost) Save.d.home++; Save.put(); UI.result(ENDS[k] || ENDS.out, lost ? `${G.why || '力つきた'}。集めたコインは 半分に なった。` : null);
 }
 async function dive(id, how, mis) { // 出発
-  G.mis = mis || null; G.trig = false; G.turn = 0; G.pee = 60;
-  G.size = Z[id].size || 2; Object.assign(G, { hp: 100, air: 100, irr: 0, coin: 0, loot: [], cleaned: 0, nf: 0, seen: {}, ride: null, act: false, hold: false, reflux: null, steam: 0, drop: 0, gust: 0, rollT: 0, roll: 0, flow: [0, 0, 0], why: '', from: id }); for (const w of World.cache.values()) w.pop = 0; await enter(id, how || 'out'); G.mode = 'play';
+  G.mis = mis || null; G.pose = mis ? mis.d.pose : Save.d.pose || 'stand'; G.climb = null; G.trig = false; G.turn = 0; G.pee = 60;
+  G.size = Z[id].size || 2; Object.assign(G, { hp: 100, air: 100, irr: 0, coin: 0, loot: [], cleaned: 0, nf: 0, seen: {}, ride: null, act: false, hold: false, reflux: null, steam: 0, drop: 0, gust: 0, rollT: 0, roll: 0, flow: [0, 0, 0], why: '', from: id }); for (const w of World.cache.values()) { w.pop = 0; w.z = zoneOf(w.id); } await enter(id, how || 'out'); G.mode = 'play';
 }

@@ -34,10 +34,11 @@ const TH = {
 // 細胞：回して作る 軽い網（一度に 何百個も 描くため）。prof は [半径, 高さ] の列
 function lathe(prof, n, bump = 0) {
   const v = [], ix = [], m = prof.length; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = i / n * TAU, [r, y] = prof[j], p0 = prof[Math.max(j - 1, 0)], p1 = prof[Math.min(j + 1, m - 1)]; let x = Math.cos(a) * r, Y = y, z = Math.sin(a) * r, nr = p0[1] - p1[1], ny = p1[0] - p0[0]; let N = V.norm([Math.cos(a) * nr, ny, Math.sin(a) * nr]); if (r < 0.02) N = [0, Math.sign(y) || 1, 0]; if (bump) { const k = 1 + bump * NZ(x * 2.3 + 7, Y * 2.3, z * 2.3); x *= k; Y *= k; z *= k; } v.push(x, Y, z, ...N, 0, 0, 0, 1); }
-  for (let j = 0; j < m - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; ix.push(a, a + n, b, b, a + n, b + n); } return { v: new Float32Array(v), i: new Uint32Array(ix) };
+  for (let j = 0; j < m - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; ix.push(a, b, a + n, b, b + n, a + n); } return { v: new Float32Array(v), i: new Uint32Array(ix) }; // 面の 表は 外向き
 }
 const ball = (k, n) => [...Array(k + 1)].map((_, j) => { const a = j / k * Math.PI; return [Math.sin(a), Math.cos(a)]; });
 const CELLM = {
+  rbcp: () => lathe([[0.001, 1.02], [0.34, 0.95], [0.64, 0.74], [0.86, 0.38], [0.97, -0.08], [1, -0.52], [0.94, -0.84], [0.84, -0.90], [0.74, -0.74], [0.64, -0.36], [0.48, 0.02], [0.27, 0.24], [0.001, 0.32]], 18), // 細い管で 折れまがった「かさ」の形
   rbc: () => { const R = [0.001, 0.25, 0.48, 0.68, 0.84, 0.95, 1], y = r => Math.sqrt(Math.max(0, 1 - r * r)) * (0.1036 + 1.0013 * r * r - 0.5614 * r ** 4) * 1.12; return lathe([...R.map(r => [r, y(r)]), ...R.slice(0, -1).reverse().map(r => [r, -y(r)])], 18); }, // 本物の赤血球の 断面の式
   cell: () => lathe(ball(9), 14, 0.16), fatc: () => lathe(ball(14), 22, 0.03), plate: () => lathe([[0.001, 0.22], [0.6, 0.24], [0.95, 0.1], [1, 0], [0.95, -0.1], [0.6, -0.24], [0.001, -0.22]], 10, 0.3),
 };
@@ -68,8 +69,16 @@ Object.assign(TH, {
   seed: () => [(x, y, z) => S.smax(Math.hypot(x / 1.5, y / (2.6 - 0.5 * Math.sign(y)), z / 1.1) - 1, -Infinity, 0.1) * 1.1, [-1.8, -3.4, -1.4], [1.8, 2.6, 1.4], 0.18],
   lens: () => [(x, y, z) => S.ell(x, y, z, 0, 0, 0, 4.6, 4.6, 1.7), [-5, -5, -2.2], [5, 5, 2.2], 0.36],
 });
+const shapeTh = (k, q) => { const [f, a, b, h, m] = TH[k](); return solid(f, a, b, h * q, m || null); };
 const Things = {
-  cache: {}, async get(k) { if (LOOK[k] && LOOK[k].ph) Photo.load(LOOK[k]); if (this.cache[k]) return this.cache[k]; if (CELLM[k]) return this.cache[k] = R.mesh(CELLM[k]()); const [f, a, b, h, m] = TH[k](); const g = await solid(f, a, b, h, m || null); return this.cache[k] = R.mesh(g); }, async need(L) { for (const k of L) await this.get(k); },
+  // 遠くの 細胞に つかう、面の 少ない 形
+  low(k) { return CELLM[k] || !TH[k] ? this.get(k) : this.get(k, 1.9); },
+  cache: {}, busy: {},
+  get(k, q = 1) {
+    if (LOOK[k] && LOOK[k].ph) Photo.load(LOOK[k]); const n = q === 1 ? k : k + '_l'; if (this.cache[n]) return Promise.resolve(this.cache[n]); if (CELLM[k]) return Promise.resolve(this.cache[n] = R.mesh(CELLM[k]()));
+    return this.busy[n] || (this.busy[n] = (async () => { const g = await Crew.ask({ th: k, q }) || await shapeTh(k, q); delete this.busy[n]; return this.cache[n] = R.mesh(g); })());
+  },
+  need: L => Promise.all(L.map(k => Things.get(k))),
 };
 
 // 見た目：mat 材料, col 色, pm [ざらつき, 反射, にじみ, つや], bf [でこぼこ, 細かさ]
@@ -80,10 +89,10 @@ const LOOK = {
 };
 Object.assign(LOOK, {
   rbc: { mat: 10, col: [0.7, 0.05, 0.04, 0] }, wbc: { mat: 11, col: [0.80, 0.76, 0.84, 1], bf: [0.7, 0.7] }, cell: { mat: 11, col: [0.78, 0.56, 0.58, 1], bf: [0.5, 0.5] }, plate: { mat: 11, col: [0.80, 0.70, 0.58, 0.4], bf: [0.6, 0.8] }, fatc: { mat: 0, col: [0.90, 0.68, 0.22, 0], pm: [0.22, 0.045, 0.9, 1.3], bf: [0.05, 0.3] }, germ: { mat: 11, col: [0.30, 0.62, 0.20, 0.5], bf: [0.6, 1.2] }, colony: { mat: 11, col: [0.42, 0.64, 0.18, 0.4], bf: [0.5, 1.4] },
-  worm: { mat: 0, col: [0.86, 0.80, 0.68, 0], pm: [0.28, 0.045, 1.0, 1.4], bf: [0.05, 0.8] }, bezoar: { ph: 'bezoar', mat: 0, col: [0.155, 0.078, 0.032, 0], pm: [0.5, 0.045, 0.3, 0.9], bf: [0.7, 0.24] }, clot: { mat: 0, col: [0.36, 0.035, 0.03, 0], pm: [0.34, 0.04, 0.5, 1.1], bf: [0.4, 0.4] }, cancer: { mat: 11, col: [0.50, 0.40, 0.60, 1], bf: [0.8, 0.55] }, tcell: { mat: 11, col: [0.62, 0.78, 0.95, 1], bf: [0.4, 1.0] }, glia: { mat: 11, col: [0.72, 0.86, 0.66, 0.6], bf: [0.5, 0.7] }, amyloid: { mat: 0, col: [0.78, 0.50, 0.20, 0], pm: [0.5, 0.04, 0.6, 0.6], bf: [0.3, 0.8] }, polyp: { mat: 0, col: [0.62, 0.17, 0.12, 0], pm: [0.28, 0.035, 0.5, 1.3], bf: [0.35, 0.5] }, vege: { mat: 0, col: [0.78, 0.62, 0.38, 0], pm: [0.4, 0.04, 0.6, 1.0], bf: [0.5, 0.6] }, bstone: { mat: 0, col: [0.27, 0.20, 0.11, 0], pm: [0.55, 0.05, 0.2, 0.6], bf: [0.6, 0.35] }, tear: { mat: 0, col: [0.62, 0.10, 0.05, 0], pm: [0.35, 0.04, 0.5, 1.0], bf: [0.2, 0.6] }, cord: { mat: 0, col: [0.66, 0.44, 0.33, 0], pm: [0.30, 0.04, 0.6, 1.3], bf: [0.10, 0.6] }, flap: { mat: 0, col: [0.62, 0.30, 0.12, 0], pm: [0.3, 0.04, 1.0, 1.2], bf: [0.15, 0.5] }, plug: { mat: 6, col: [0.42, 0.20, 0.06, 0] }, spot: { mat: 9, col: [1.0, 0.95, 0.7, 1.2] }, burn: { mat: 0, col: [0.94, 0.88, 0.70, 0], pm: [0.5, 0.04, 0.5, 0.4], bf: [0.2, 0.6] }, crack: { mat: 9, col: [1.9, 1.0, 0.3, 1] }, ery: { mat: 11, col: [0.70, 0.62, 0.84, 1], bf: [0.5, 0.6] }, shell: { mat: 7, col: [0.55, 0.42, 0.95, 1] },
+  plaq: { mat: 0, col: [0.60, 0.54, 0.39, 0], pm: [0.62, 0.035, 0.55, 0.35], bf: [0.55, 0.55] }, worm: { mat: 12, col: [0.36, 0.30, 0.23, 0], bf: [0.05, 0.8] }, bezoar: { ph: 'bezoar', mat: 0, col: [0.155, 0.078, 0.032, 0], pm: [0.5, 0.045, 0.3, 0.9], bf: [0.7, 0.24] }, clot: { mat: 0, col: [0.36, 0.035, 0.03, 0], pm: [0.34, 0.04, 0.5, 1.1], bf: [0.4, 0.4] }, cancer: { mat: 11, col: [0.50, 0.40, 0.60, 1], bf: [0.8, 0.55] }, tcell: { mat: 11, col: [0.62, 0.78, 0.95, 1], bf: [0.4, 1.0] }, glia: { mat: 11, col: [0.72, 0.86, 0.66, 0.6], bf: [0.5, 0.7] }, amyloid: { mat: 0, col: [0.78, 0.50, 0.20, 0], pm: [0.5, 0.04, 0.6, 0.6], bf: [0.3, 0.8] }, polyp: { mat: 0, col: [0.62, 0.17, 0.12, 0], pm: [0.28, 0.035, 0.5, 1.3], bf: [0.35, 0.5] }, vege: { mat: 0, col: [0.78, 0.62, 0.38, 0], pm: [0.4, 0.04, 0.6, 1.0], bf: [0.5, 0.6] }, bstone: { mat: 0, col: [0.27, 0.20, 0.11, 0], pm: [0.55, 0.05, 0.2, 0.6], bf: [0.6, 0.35] }, tear: { mat: 0, col: [0.62, 0.10, 0.05, 0], pm: [0.35, 0.04, 0.5, 1.0], bf: [0.2, 0.6] }, cord: { mat: 0, col: [0.66, 0.44, 0.33, 0], pm: [0.30, 0.04, 0.6, 1.3], bf: [0.10, 0.6] }, flap: { mat: 0, col: [0.62, 0.30, 0.12, 0], pm: [0.3, 0.04, 1.0, 1.2], bf: [0.15, 0.5] }, plug: { mat: 6, col: [0.42, 0.20, 0.06, 0] }, spot: { mat: 9, col: [1.0, 0.95, 0.7, 1.2] }, burn: { mat: 0, col: [0.94, 0.88, 0.70, 0], pm: [0.5, 0.04, 0.5, 0.4], bf: [0.2, 0.6] }, crack: { mat: 9, col: [1.9, 1.0, 0.3, 1] }, ery: { mat: 11, col: [0.70, 0.62, 0.84, 1], bf: [0.5, 0.6] }, shell: { mat: 7, col: [0.55, 0.42, 0.95, 1] },
   o2: { mat: 7, col: [0.55, 0.80, 1.0, 1] }, sugar: { mat: 7, col: [0.95, 0.95, 0.98, 1] }, iron: { mat: 5, col: [0.78, 0.50, 0.40, 0], pm: [0.3, 0.8, 0, 0], bf: [0.15, 0.8] }, chol: { mat: 7, col: [0.98, 0.90, 0.62, 1] }, calc: { mat: 0, col: [0.92, 0.90, 0.84, 0], pm: [0.25, 0.06, 0.6, 1.2], bf: [0.05, 0.8] }, kali: { mat: 7, col: [0.80, 0.70, 0.98, 1] }, spark: { mat: 9, col: [0.7, 1.5, 2.6, 1.6] }, cryl: { mat: 7, col: [0.80, 0.95, 1.0, 1] }, melan: { mat: 0, col: [0.10, 0.05, 0.03, 0], pm: [0.3, 0.05, 0.1, 1.2], bf: [0.2, 0.7] }, horm: { mat: 7, col: [0.98, 0.50, 0.62, 1] }, stone: { mat: 0, col: [0.28, 0.19, 0.09, 0], pm: [0.45, 0.05, 0.2, 0.8], bf: [0.6, 0.6] }, seed: { mat: 0, col: [0.34, 0.20, 0.09, 0], pm: [0.4, 0.04, 0.2, 0.7], bf: [0.3, 0.6] }, lens: { mat: 9, col: [1.5, 1.42, 1.2, 1] },
 });
-for (const [k, b] of Object.entries({ o2: 'orb', sugar: 'cryst', iron: 'cryst', chol: 'slab', calc: 'cryst', kali: 'cryst', spark: 'cryst', cryl: 'orb', melan: 'orb', horm: 'orb', plug: 'wax', spot: 'orb', burn: 'orb', crack: 'orb', ery: 'cancer' })) TH[k] = TH[b];
+for (const [k, b] of Object.entries({ o2: 'orb', sugar: 'cryst', iron: 'cryst', chol: 'slab', calc: 'cryst', kali: 'cryst', spark: 'cryst', cryl: 'orb', melan: 'orb', horm: 'orb', plug: 'wax', spot: 'orb', burn: 'orb', plaq: 'wax', crack: 'orb', ery: 'cancer' })) TH[k] = TH[b];
 LOOK.rice1 = LOOK.rice; LOOK.corn1 = LOOK.corn; LOOK.bone = LOOK.fishbone; TH.rice1 = TH.rice; TH.corn1 = TH.corn; TH.bone = TH.fishbone;
 const LOOT = { bead: ['ビーズ', 20, 1.3], sesame: ['ゴマ', 8, 1.0], button: ['ボタン', 30, 1.1], filling: ['銀歯の つめ物', 40, 1.2], fishbone: ['ささった 魚の骨', 40, 0.6], bone: ['魚の小骨', 25, 0.6], pill: ['とけ残りの 薬', 15, 1.6], peanut: ['ピーナッツ', 35, 2.0], bb: ['BB弾', 25, 2.9], battery: ['ボタン電池（きけん物）', 80, 2.2], coin: ['1円玉', 50, 0.9], ring: ['金の指輪', 120, 1.2], rice1: ['まよった ごはん粒', 12, 1.3], corn1: ['コーンの つぶ', 12, 2.5],
   o2: ['酸素の つぶ', 15, 0.9], sugar: ['ブドウ糖の けっしょう', 18, 1.0], iron: ['鉄の かけら', 35, 1.0], chol: ['コレステロールの 板', 22, 0.6], calc: ['カルシウムの けっしょう', 25, 1.0], kali: ['カリウムの つぶ', 30, 1.0], spark: ['ひらめきの かけら', 90, 1.0], cryl: ['クリスタリンの つぶ', 40, 0.9], melan: ['メラニンの つぶ', 20, 0.9], horm: ['ホルモンの しずく', 45, 0.9], stone: ['結石', 100, 1.7], seed: ['ぶどうの たね', 15, 1.2] };
@@ -96,3 +105,7 @@ const MENU = [
 ];
 const FOODR = { rice: 1.5, noodle: 2.0, negi: 1.6, pea: 3.8, corn: 3.2, chunk: 3.2, capsule: 3.4, rbc: 1, wbc: 1.5, germ: 0.7, colony: 1.2, tcell: 0.9, glia: 1.2, peanut: 4, bezoar: 7.6, bstone: 6, stone: 1.7 };
 const FNAME = { rice: 'ごはん粒', noodle: 'めん', negi: 'ネギ', pea: 'グリーンピース', corn: 'コーン', chunk: 'お肉', capsule: 'カプセル', rbc: '赤血球', wbc: '白血球', peanut: 'ピーナッツ', bezoar: '胃石', bstone: '結石', stone: '結石の かけら' };
+// 道具：針・光の線・スネアの わ
+TH.dart = () => [(x, y, z) => S.cone(x, y, z, [0, 0, 0, 0.022], [0, 0, 0.82, 0.022]) < S.cone(x, y, z, [0, 0, 0.82, 0.05], [0, 0, 1.05, 0.004]) ? S.cone(x, y, z, [0, 0, 0, 0.022], [0, 0, 0.82, 0.022]) : S.cone(x, y, z, [0, 0, 0.82, 0.05], [0, 0, 1.05, 0.004]), [-0.09, -0.09, -0.06], [0.09, 0.09, 1.1], 0.016];
+CELLM.ray = () => lathe([[1, 1], [1, 0]], 8);
+TH.loop = () => [(x, y, z) => Math.hypot(Math.hypot(x, z) - 1, y) - 0.05, [-1.15, -0.15, -1.15], [1.15, 0.15, 1.15], 0.045];

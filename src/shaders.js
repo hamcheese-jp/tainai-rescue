@@ -7,19 +7,20 @@ precision highp float; precision highp int; precision highp sampler3D; precision
 // 組織の動き（呼吸・脈・ぜん動・ふくらみ・あご）。壁と、壁に生えている毛で同じ式を使う
 const DEFORM = `
 uniform float uT; uniform vec4 uBre;            // 呼吸の幅・脈の幅・けいれん・脈の位相
-uniform vec4 uWv[2], uWp[2];                     // 波：向き(または中心),位置 / 幅,深さ,形(0面 1球),-
+uniform vec4 uWv[4], uWp[4];                     // 波：向き(または中心),位置 / 幅,深さ,形(0面 1球),-
 uniform vec4 uDC[4], uDV[4];                     // 局所のふくらみ：中心,半径 / 動かす量
 uniform vec4 uJaw;                               // 角度・軸のy・軸のz・使うか
-uniform highp sampler3D uNz;
+uniform highp sampler3D uNz; uniform vec4 uPt[2], uPn[2]; // つなぎ目：まん中,太さ / 向き,強さ
 vec3 deform(vec3 p, inout vec3 n){
   vec3 q = p;
   if(uJaw.w > .5){ float w = smoothstep(3., -4., p.y); float a = uJaw.x*w, c = cos(a), s = sin(a); vec2 r = vec2(p.y-uJaw.y, p.z-uJaw.z); q.y = uJaw.y + r.x*c - r.y*s; q.z = uJaw.z + r.x*s + r.y*c; }
   float nz = textureLod(uNz, p*.021, 0.).w;
   float a = uBre.x*(.6+nz) + uBre.y*uBre.w*(.5+nz*1.6);
   if(uBre.z > .001) a += uBre.z*textureLod(uNz, p*.03+vec3(0., uT*.35, uT*.21), 0.).w*2.;
-  for(int i=0;i<2;i++){ if(uWp[i].y == 0.) continue; float s = uWp[i].z < .5 ? dot(p, uWv[i].xyz) - uWv[i].w : length(p-uWv[i].xyz) - uWv[i].w; s /= uWp[i].x; a += uWp[i].y*exp(-s*s); }
-  q += n*a;
-  for(int i=0;i<4;i++){ if(uDC[i].w <= 0.) continue; vec3 d = p-uDC[i].xyz; q += uDV[i].xyz*exp(-dot(d,d)/(uDC[i].w*uDC[i].w)); }
+  for(int i=0;i<4;i++){ if(uWp[i].y == 0.) continue; float s = uWp[i].z < .5 ? dot(p, uWv[i].xyz) - uWv[i].w : length(p-uWv[i].xyz) - uWv[i].w; s /= uWp[i].x; a += uWp[i].y*exp(-s*s); }
+  float cm = 1.; for(int i=0;i<2;i++) if(uPn[i].w > 0.) cm *= mix(1., smoothstep(uPt[i].w+.4, uPt[i].w+7., distance(p,uPt[i].xyz)), uPn[i].w);
+  q += n*a*cm;
+  for(int i=0;i<4;i++){ if(uDC[i].w <= 0.) continue; vec3 d = p-uDC[i].xyz; q += uDV[i].xyz*exp(-dot(d,d)/(uDC[i].w*uDC[i].w))*cm; }
   return q;
 }`;
 
@@ -28,7 +29,7 @@ uniform vec3 uCam; uniform vec3 uLp, uLd, uLcol; uniform vec4 uLs;   // 頭の�
 uniform vec3 uCl0; uniform vec4 uCs;                                  // カメラのライト：場所 / 強さ,距離²,-,-
 uniform vec3 uCcol;
 uniform vec3 uPo, uPa, uPcol; uniform float uPl;                      // 体の外からの光：入口・奥への向き・色・とどく深さ
-uniform vec3 uAmb; uniform vec4 uFog; uniform vec4 uLiq; uniform vec3 uLiqC; // かすみ(色,濃さ)・液面(高さ,濃さ,-,あるか)
+uniform vec3 uAmb; uniform vec4 uFog, uFc, uFp; uniform vec4 uLiq; uniform vec3 uLiqC, uLqU; // かすみ(色,濃さ)・液面(高さ,濃さ,-,あるか)
 uniform mat4 uSm; uniform highp sampler2DShadow uSh; uniform float uShOn;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056,.00583715)))); }
 float shadow(vec3 P, vec3 N, float d){
@@ -40,6 +41,7 @@ float shadow(vec3 P, vec3 N, float d){
   o += texture(uSh, s+vec3(e,0.)); o += texture(uSh, s-vec3(e*.55,0.)); o += texture(uSh, s+vec3(f*.8,0.)); o += texture(uSh, s-vec3(f,0.));
   return o*.25;
 }
+float gJ = 0.; vec3 gA = vec3(0.); // つなぎ目の そばで、となりの 場所と 明るさを そろえる
 float ggx(vec3 N, vec3 H, float r){ float a = r*r, a2 = a*a, d = max(dot(N,H),0.); d = d*d*(a2-1.)+1.; return a2/(3.1416*d*d+1e-6); }
 float spec1(vec3 N, vec3 V, vec3 L, float r, float f0){
   vec3 H = normalize(V+L); float nl = max(dot(N,L),0.), nv = max(dot(N,V),.04), k = (r+1.)*(r+1.)*.125, F = f0+(1.-f0)*pow(1.-max(dot(V,H),0.),5.);
@@ -49,23 +51,24 @@ float spec1(vec3 N, vec3 V, vec3 L, float r, float f0){
 vec3 lit(vec3 P, vec3 G, vec3 N, vec3 C, vec3 alb, float r, float f0, vec3 ss, float ao, float co, float cr){
   vec3 V = normalize(uCam-P), o = vec3(0.);
   { vec3 L = uLp-P; float d = length(L); L /= max(d,.001); float sp = smoothstep(uLs.x,uLs.y,dot(-L,uLd)); float at = uLs.z/(1.+d*d/uLs.w)*(sp*.97+.03)*mix(.34,1.,smoothstep(.8,11.,d));
-    if(at > .002){ float sh = shadow(P,G,d), nl = dot(N,L); vec3 df = max(vec3(0.),(nl+ss)/(1.+ss)); vec3 s3 = mix(vec3(sh), vec3(1.), ss*.22*vec3(1.,.5,.4));
+    if(at > .002){ float sh = sp > .004 ? shadow(P,G,d) : 1., nl = dot(N,L); vec3 df = max(vec3(0.),(nl+ss)/(1.+ss)); vec3 s3 = mix(vec3(sh), vec3(1.), ss*.22*vec3(1.,.5,.4));
       o += uLcol*at*(alb*df*s3*mix(.55,1.,ao) + (spec1(N,V,L,r,f0) + co*spec1(C,V,L,cr,.03))*sh); } }
   { vec3 L = uCl0-P; float d = length(L); L /= max(d,.001); float at = uCs.x/(1.+d*d/uCs.y), nl = dot(N,L); vec3 df = max(vec3(0.),(nl+ss)/(1.+ss));
     o += uCcol*at*(alb*df*mix(.35,1.,ao) + (spec1(N,V,L,r,f0) + co*spec1(C,V,L,cr,.03))*mix(.4,1.,ao)); }
-  if(uPl > 0.){ float s = dot(P-uPo,uPa), k = s > 0. ? exp(-s/uPl) : 1.; vec3 L = normalize(mix(-uPa+vec3(.25,.55,.1), uPo-uPa*3.-P, smoothstep(-2.,3.,s))); float nl = dot(N,L);
+  if(uPl > 0.){ float s = dot(P-uPo,uPa), k = (s > 0. ? exp(-s/uPl) : 1.)*(1.-gJ); vec3 L = normalize(mix(-uPa+vec3(.25,.55,.1), uPo-uPa*3.-P, smoothstep(-2.,3.,s))); float nl = dot(N,L);
     vec3 df = max(vec3(0.),(nl*.75+.25+ss)/(1.+ss)); o += uPcol*k*(alb*df*ao + (spec1(N,V,L,max(r,.3),f0) + co*.5*spec1(C,V,L,max(cr,.28),.03))*ao);
-    o += uPcol*alb*vec3(.85,.16,.07)*exp(-max(s,0.)/(uPl*1.9))*.35*step(0.,s)*ss.x*2.; }
-  o += uAmb*alb*ao*ao;
+    o += uPcol*alb*vec3(.85,.16,.07)*exp(-max(s,0.)/(uPl*1.9))*(1.-gJ)*.35*step(0.,s)*ss.x*2.; }
+  o += mix(uAmb,gA,gJ)*alb*ao*ao;
   return o;
 }
 vec3 fogged(vec3 c, vec3 P){
   vec3 rd = P-uCam; float t = length(rd); rd /= max(t,.001);
-  if(uLiq.w > .5){ float y0 = uCam.y-uLiq.x, y1 = P.y-uLiq.x, m = 0.; if(y0<0.&&y1<0.) m = t; else if(y0<0.||y1<0.){ float k = abs(min(y0,y1))/max(abs(y0-y1),.001); m = t*k; }
+  if(uLiq.w > .5){ float y0 = dot(uCam,uLqU)-uLiq.x, y1 = dot(P,uLqU)-uLiq.x, m = 0.; if(y0<0.&&y1<0.) m = t; else if(y0<0.||y1<0.){ float k = abs(min(y0,y1))/max(abs(y0-y1),.001); m = t*k; }
     vec3 ab = exp(-m*uLiq.y*(1.15-uLiqC)); vec3 lk = uLiqC*(uAmb*2.+uCcol*uCs.x*.16/(1.+m*.12)); c = c*ab + lk*(1.-exp(-m*uLiq.y*.75)); }
-  float d = uFog.w; if(d > 0.){
+  vec4 fg = uFog; if(uFc.w >= 0.){ float a = max(dot(uFp.xyz,uCam)+uFp.w,0.), b2 = max(-dot(uFp.xyz,P)-uFp.w,0.); fg = mix(uFc, uFog, b2/(a+b2+.001)); } // かすみは、光が 通った 場所ごとの 濃さで
+  float d = fg.w; if(d > 0.){
     float f = exp(-t*d); vec3 q = uCam-uLp; float b = dot(q,rd), cc = sqrt(max(dot(q,q)-b*b,.02)); float I = (atan((t+b)/cc)-atan(b/cc))/cc;
-    vec3 s = uFog.xyz*(uLcol*uLs.z*d*.55*min(I,2.5) + uCcol*uCs.x*(1.-f)*.12 + uPcol*(uPl>0.?exp(-max(dot(uCam-uPo,uPa),0.)/uPl)*.05*(1.-f):0.));
+    vec3 s = fg.xyz*(uLcol*uLs.z*d*.55*min(I,2.5) + uCcol*uCs.x*(1.-f)*.12 + uPcol*(uPl>0.?exp(-max(dot(uCam-uPo,uPa),0.)/uPl)*.05*(1.-f):0.));
     c = c*f + s; }
   return c;
 }`;
@@ -77,7 +80,7 @@ SH.worldV = HEAD + `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN
 void main(){ vec3 n = aN; vP = aP; vN = aN; vM = aM; vW = deform(aP, n); gl_Position = uVP*vec4(vW,1.); }`;
 
 SH.worldF = HEAD + `in vec3 vP, vW, vN; in vec4 vM; out vec4 o; uniform highp sampler3D uNz, uCe; uniform sampler2D uVt; uniform float uT; uniform vec4 uBre;
-uniform int uKind; uniform vec3 uCz; uniform vec4 uX; uniform vec3 uA0, uA1, uA2, uSkin; uniform vec4 uB, uF, uVs, uWet; uniform vec4 uW[12]; uniform float uAng; uniform vec4 uDrum[2]; uniform float uFin;
+uniform int uKind; uniform vec3 uCz; uniform vec4 uX; uniform vec3 uA0, uA1, uA2, uSkin; uniform vec4 uB, uF, uVs, uWet; uniform vec4 uW[12]; uniform float uAng; uniform float uDry; uniform vec3 uUp; uniform vec4 uMuc; uniform float uMuT; uniform vec4 uDrum[2]; uniform float uFin; uniform vec4 uPt[2], uPn[2]; uniform vec3 uPc[2], uPe[2];
 ` + LIGHT + `
 #ifdef PHOTO
 // 写真の絵を 二方向から はる（biplanar）。sg は 凹凸の かたむき
@@ -123,11 +126,12 @@ void main(){
   al = mix(al, uSkin*(.9+.22*b.w+.12*c.w), sk);
   al = mix(al, vec3(.83,.73,.60)*(.95+.1*b.w), wh*.72);
   al = mix(al, vec3(.42,.028,.030), clamp(big*nk,0.,.85)); al = mix(al, al*vec3(.60,.42,.62), clamp(vein*nk,0.,.8)); al *= mix(vec3(1.), vec3(.92,.50,.46), clamp(cap*nk,0.,1.));
+  for(int i=0;i<2;i++){ if(uPn[i].w <= 0.) continue; vec3 q = p-uPt[i].xyz; float h = dot(q,uPn[i].xyz), rr = uPt[i].w; if(h < -9. || dot(q,q) > (rr+10.)*(rr+10.)) continue; float t = smoothstep(-8.,-.4,h+a.w*2.6*smoothstep(-.4,-3.,h))*smoothstep(rr+5.,rr+2.,length(q-h*uPn[i].xyz))*uPn[i].w; al = mix(al, uPc[i]*(.86+.3*mo), t*.94); if(t > gJ){ gJ = t; gA = uPe[i]; } } // となりの 場所と 色を なじませる
   // 細胞の世界：細胞のさかいめと、すける核
   if(uX.y > 0.){ al *= 1.-uX.y*smoothstep(.36,.66,k.w); al = mix(al, al*vec3(.50,.36,.62), uX.x*smoothstep(.30,.10,k.w)); }
   // 怒っているとき・傷ついたときは充血する
   al *= mix(vec3(1.), vec3(1.05,.55,.52), uAng*(.35+.4*mo)*(1.-sk*.5));
-  float rg = mix(uWet.x, .52, sk), co = uWet.y*(1.-sk*.85), cr = uWet.z, f0 = .03; vec3 ss = mix(vec3(.62,.24,.17), vec3(.42,.17,.11), sk);
+  float rg = mix(uWet.x, .52, sk), co = uWet.y*(1.-sk*.85), cr = uWet.z, f0 = .03; ao = mix(ao, .84, gJ); rg = mix(rg, .4, gJ); co = mix(co, .45, gJ); cr = mix(cr, .2, gJ); vec3 ss = mix(vec3(.62,.24,.17), vec3(.42,.17,.11), sk);
   vec3 em = vec3(0.); vec3 cb = a.xyz*uB.x*.5 + b.xyz*uB.y*.42 + c.xyz*uB.z*.22*fine;
 #ifdef PHOTO
   cb = bp*.55;
@@ -155,13 +159,19 @@ void main(){
   if(vM.y < -.01) { al = mix(al, vec3(.78,.60,.30), -vM.y*.6); }
 
   // 傷：さした穴・血・まわりの赤み
-  for(int i=0;i<12;i++){ if(uW[i].w <= 0.) continue; vec3 q = p-uW[i].xyz; float d = length(q); if(d > 7.) continue; float ag = uW[i].w, rz = .55+min(ag,6.)*.42;
+  for(int i=0;i<12;i++){ if(uW[i].w <= 0.) break; vec3 q = p-uW[i].xyz; float d = length(q); if(d > 7.) continue; float ag = uW[i].w, rz = .55+min(ag,6.)*.42;
     al = mix(al, al*vec3(1.12,.34,.30), smoothstep(rz*2.1,rz*.4,d+b.w*.9)*.8);
     float bl = .28+min(ag,5.)*.13; vec3 q2 = q; if(q2.y < 0.) q2.y /= 1.+min(ag,9.)*.75; q2.xz *= 1.+.45*smoothstep(0.,-2.,q.y); float bd = length(q2)+c.w*.16+b.w*.22;
     float bm = smoothstep(bl+.07,bl-.05,bd); al = mix(al, vec3(.23,.008,.010), bm); rg = mix(rg,.22,bm); co = mix(co,1.5,bm); cr = mix(cr,.12,bm); ss = mix(ss, vec3(.12,.02,.02), bm);
+    if(uDry > .5){ vec3 gt = -uUp; gt -= G*dot(gt,G); float st = length(gt); if(st > .12){ gt /= st; vec3 sd = cross(G,gt); float al1 = dot(q,gt), s1 = dot(q,sd)+a.w*.5*smoothstep(0.,2.,al1), L = min(ag*.55,5.2)*st, wd = .10+.05*b.w+.07*smoothstep(L*.6,L,al1); // 重力の 向きに たれる すじ。先は しずくで 太い
+      float rv = smoothstep(wd+.05,wd-.04,abs(s1))*step(0.,al1)*smoothstep(L+.12,L-.06,al1+abs(s1)*.8); bm = max(bm,rv); al = mix(al, vec3(.23,.008,.010), rv); rg = mix(rg,.20,rv); co = mix(co,1.6,rv); cr = mix(cr,.10,rv); ss = mix(ss, vec3(.12,.02,.02), rv); cb += sd*clamp(s1/wd,-1.,1.)*rv*.55; } }
+    float cl = bm*smoothstep(14.,40.,ag); al = mix(al, vec3(.075,.006,.007), cl*.8); rg = mix(rg,.42,cl); co = mix(co,.7,cl); // かたまって 黒ずむ
     float ho = smoothstep(.17,.07,d); al *= 1.-ho*.9; }
 
-  if(uLiq.w > .5 && vW.y < uLiq.x+.9){ float wl = smoothstep(.9,.0,vW.y-uLiq.x-b.w*.8); co = mix(co,1.4,wl); cr = mix(cr,.12,wl); al *= mix(1.,.82,wl); }
+  if(uMuc.w > 0.){ vec3 pm = p-uMuc.xyz*uMuT; pm -= uMuc.xyz*dot(pm,uMuc.xyz)*.6; vec4 m1 = texture(uNz, pm*.050), m2 = texture(uNz, pm*.23+m1.xyz*.07); float mm = smoothstep(-.02,.40,m1.w+m2.w*.55)*uMuc.w*(1.-sk), sg = smoothstep(.10,.02,abs(m2.w+m1.w*.4-.10))*mm; // 膜の 厚い所と、糸を ひく すじ
+    al = mix(al, al*.55+vec3(.40,.35,.26)*.55, mm*.34+sg*.10); cb = mix(cb, m1.xyz*.45+m2.xyz*.42, mm*.8); bp *= 1.-mm*.45; co = mix(co,1.7,mm); cr = mix(cr,.085,mm); }
+
+  float lh = dot(vW,uLqU)-uLiq.x; if(uLiq.w > .5 && lh < .9){ float wl = smoothstep(.9,.0,lh-b.w*.8); co = mix(co,1.4,wl); cr = mix(cr,.12,wl); al *= mix(1.,.82,wl); }
   N = normalize(N-(bp-dot(bp,N)*N)); vec3 C = normalize(G-(cb-dot(cb,G)*G));
   // ぬれた膜にできる小さな光の点
 #ifdef PHOTO
@@ -176,15 +186,16 @@ void main(){
 SH.worldPF = SH.worldF.replace(HEAD, HEAD + '#define PHOTO\n');
 
 // ── 影の地図（ライトから見た深さ） ──
+SH.shPF = HEAD + `in vec3 vS; out vec4 o; uniform vec4 uPq; uniform vec3 uPv, uLp; void main(){ float a = dot(uPq.xyz-uLp,uPv), b = dot(vS-uLp,uPv); float t = a/(abs(b)<1e-4?1e-4:b); if(t <= 0. || t > 1.002 || distance(uLp+(vS-uLp)*t, uPq.xyz) > uPq.w+.3) discard; o = vec4(1.); }`; // となりの 場所の 影：つなぎ目の 穴を 通った 光だけ
 SH.shF = HEAD + `out vec4 o; void main(){ o = vec4(1.); }`;
-SH.shWorldV = HEAD + `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; uniform mat4 uVP;` + DEFORM + `void main(){ vec3 n = aN; gl_Position = uVP*vec4(deform(aP,n),1.); }`;
+SH.shWorldV = HEAD + `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; uniform mat4 uVP;` + DEFORM + `out vec3 vS; void main(){ vec3 n = aN; vS = deform(aP,n); gl_Position = uVP*vec4(vS,1.); }`;
 
 // ── 毛・絨毛・舌の乳頭（たくさん並べる） ──
 const STRAND = `layout(location=0) in vec3 aP; layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; uniform mat4 uVP; uniform vec4 uSt, uSway; uniform vec4 uTouch; uniform vec3 uEye;` + DEFORM + `
 vec3 strand(out vec3 n, out float t, out vec3 base){
   vec3 up = normalize(iB.xyz), dn = up; base = iA.xyz; vec3 b = deform(iA.xyz, dn); float rn = iB.w; t = aP.y;
   vec3 sx = normalize(cross(up, abs(up.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), sz = cross(sx,up); float an = rn*41.7; vec3 bx = sx*cos(an)+sz*sin(an), bz = cross(bx,up);
-  float L = iA.w*uSt.y*mix(.12,1.,(uSt.w>.4?smoothstep(2.2,6.5,distance(iA.xyz,uEye)):smoothstep(.9,2.6,distance(iA.xyz,uEye)))); vec3 sw = uSway.xyz*(1.+.5*sin(uT*5.3+rn*30.)) + bx*sin(uT*1.7+rn*50.+dot(iA.xyz,vec3(.7)))*uSway.w;
+  float L = iA.w*uSt.y*mix(.12,1.,(uSt.w>.4?smoothstep(2.2,6.5,distance(iA.xyz,uEye)):smoothstep(1.3,3.6,distance(iA.xyz,uEye)))); vec3 sw = uSway.xyz*(1.+.5*sin(uT*5.3+rn*30.)) + bx*sin(uT*1.7+rn*50.+dot(iA.xyz,vec3(.7)))*uSway.w;
   vec3 pt = b-uTouch.xyz; float td = length(pt); vec3 ps = pt/max(td,.05)*uTouch.w*smoothstep(1.5,.2,td);
   vec3 cv = bx*uSt.z*L + sw*L + ps*L; float t2 = t*t; vec3 c = b + up*L*(t-.18*t2*dot(cv,cv)/(L*L+1e-4)) + cv*t2;
   n = normalize(bx*aP.x+bz*aP.z + up*.0001); vec3 wide = bx*aP.x*(1.+uSt.w)+bz*aP.z;
@@ -234,6 +245,8 @@ void main(){
     float rim = pow(1.-abs(dot(N,normalize(uCam-vW))),1.5); al = mix(vec3(.50,.022,.018), vec3(.82,.14,.08), rim); al *= 1.+n1.w*.12; bp = n1.xyz*.05; r = .30; ss = vec3(1.0,.22,.15); co = .9; cr = .16; }
   if(uMat == 11){ // 白血球など：表面に ひだと 小さな突起
     vec4 q = texture(uCe, p*uBf.y); float rim = 1.-abs(dot(N,normalize(uCam-vW))); al = mix(uCol.rgb*.62, uCol.rgb*1.1, smoothstep(.6,.15,q.w)); al = mix(al, uCol.rgb*vec3(.62,.50,.80), uCol.a*smoothstep(.75,.2,rim)*.7); bp = q.xyz*uBf.x+n2.xyz*.12; r = .42; ss = vec3(.9,.7,.6); co = .8; cr = .2; }
+  if(uMat == 12){ // 線虫：半とうめいの 白い体。まん中に 消化管の 暗い すじ、体の表面に 細かい 横じま
+    float c = abs(dot(N,normalize(uCam-vW))); al = mix(uCol.rgb, uCol.rgb*vec3(.42,.34,.28), smoothstep(.60,.97,c)*.85); al *= .94+.06*sin((p.x+p.y+p.z)*9.); bp = n1.xyz*.04; ss = uCol.rgb*.9; r = .32; co = 1.1; cr = .1; }
   if(uMat == 9){ em = uCol.rgb*uCol.a; } // 光るもの
 #ifdef PHOTO
   { vec3 q = p*uPh.x, w = pow(abs(normalize(p*vec3(1.,1.2,1.))), vec3(5.)); w /= w.x+w.y+w.z; vec2 a = q.yz, b = q.zx+.4, c = q.xy+.7; vec3 pc = texture(uPhC,a).rgb*w.x+texture(uPhC,b).rgb*w.y+texture(uPhC,c).rgb*w.z, s1 = texture(uPhN,a).rgb-.5, s2 = texture(uPhN,b).rgb-.5, s3 = texture(uPhN,c).rgb-.5;
@@ -273,7 +286,7 @@ void main(){ if(uFade < 1. && ign(gl_FragCoord.xy) > uFade) discard;
 // ── 粒（ちり・泡・血・つば・白血球） ──
 SH.ptV = HEAD + `layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; uniform mat4 uVP; uniform float uPx; out vec4 vQ; out vec3 vW; out float vS;
 void main(){ vW = aP.xyz; vQ = aQ; gl_Position = uVP*vec4(aP.xyz,1.); vS = clamp(aP.w*uPx/gl_Position.w, 1.2, 420.); gl_PointSize = vS; }`;
-SH.ptF = HEAD + `in vec4 vQ; in vec3 vW; in float vS; out vec4 o; uniform vec3 uR, uU, uFw;` + LIGHT + `
+SH.ptF = HEAD + `in vec4 vQ; in vec3 vW; in float vS; out vec4 o; uniform vec3 uR, uU, uFw; uniform highp sampler3D uNz; uniform float uT;` + LIGHT + `
 void main(){ vec2 q = gl_PointCoord*2.-1.; q.y = -q.y; float r2 = dot(q,q); if(r2 > 1.) discard; int ty = int(vQ.x+.5); float z = sqrt(1.-r2); vec3 N = normalize(uR*q.x+uU*q.y-uFw*z); float ed = smoothstep(1.,.75,r2), al = vQ.y; vec3 c = vec3(0.);
   vec3 L = uLp-vW; float d = length(L); L /= d; float at = uLs.z/(1.+d*d/uLs.w)*(smoothstep(uLs.x,uLs.y,dot(-L,uLd))+.05); vec3 L2 = uCl0-vW; float d2 = length(L2); L2 /= d2; float a2 = uCs.x/(1.+d2*d2/uCs.y);
   vec3 li = uLcol*at*(max(dot(N,L),0.)*.8+.2) + uCcol*a2*(max(dot(N,L2),0.)*.8+.2) + uAmb; vec3 V = normalize(uCam-vW); float sp = pow(max(dot(N,normalize(L+V)),0.),70.)*at*5.+pow(max(dot(N,normalize(L2+V)),0.),70.)*a2*5.;
@@ -285,24 +298,32 @@ void main(){ vec2 q = gl_PointCoord*2.-1.; q.y = -q.y; float r2 = dot(q,q); if(r
   if(ty == 5){ c = vec3(.80,.72,.50)*li+sp*.3; al *= ed; }                                                               // 食べかす
   if(ty == 6){ c = vec3(1.)*li*.35; al *= exp(-r2*2.6)*.16; ed = 1.; }                                                    // 湯気
   if(ty == 7){ c = vec3(.46,.44,.06)*li+sp*.8; al *= ed*.8; }                                                            // 胆汁
+  if(ty == 9){ vec3 q3 = (uR*q.x+uU*q.y)*.55+vQ.z*vec3(7.,13.,5.); vec4 n = texture(uNz, q3*.16+vec3(0.,uT*.05,0.)); float w = texture(uNz, q3*.42+n.xyz*.12).w; al *= exp(-r2*3.)*smoothstep(-.12,.55,n.w+w*.55)*.8; c = mix(vec3(.10,.004,.004), vec3(.30,.012,.010), .5+w)*(uLcol*at*.5+uCcol*a2*.45+uAmb); ed = 1.; } // 血の 流れ（けむりの ような すじ）
   if(ty == 8){ c = vQ.w*vec3(1.6,2.3,2.2)*exp(-r2*4.); al *= exp(-r2*4.); }                                               // 目印の光
   o = vec4(fogged(c,vW), clamp(al,0.,1.)); }`;
 
 // ── 液面（だ液・胃液） ──
-SH.liqV = HEAD + `layout(location=0) in vec3 aP; uniform mat4 uVP; uniform vec4 uLiq; uniform vec4 uLqc; uniform float uT; out vec3 vW; void main(){ vec3 p = vec3(uLqc.x+aP.x*uLqc.z, uLiq.x, uLqc.y+aP.z*uLqc.z); p.y += (sin(p.x*.23+uT*1.3)+sin(p.z*.19-uT*1.1+p.x*.1))*uLqc.w; vW = p; gl_Position = uVP*vec4(p,1.); }`;
-SH.liqF = HEAD + `in vec3 vW; out vec4 o; uniform highp sampler3D uNz, uCe; uniform float uT; uniform vec4 uLqc;` + LIGHT + `
-void main(){ vec4 a = texture(uNz, vec3(vW.xz*.028, uT*.030)), b = texture(uNz, vec3(vW.zx*.11, uT*.075)); float ds = length(uCam-vW); float am = .10+uLqc.w*.22; vec3 N = normalize(vec3(-a.x*am-b.x*am*.6/(1.+ds*.02), 1., -a.y*am-b.y*am*.6/(1.+ds*.02))), V = normalize(uCam-vW); bool un = V.y < 0.; if(un) N = -N;
-  float F = .02+.98*pow(1.-max(dot(N,V),0.),5.); vec4 f = texture(uNz, vec3(vW.xz*.045,uT*.01)), g = texture(uNz, vec3(vW.xz*.35, uT*.02)); vec4 fb = texture(uCe, vec3(vW.xz*.16, 0.)), fs2 = texture(uCe, vec3(vW.xz*.45, .3)); float bb = max(smoothstep(.06,.03,abs(fb.w-.34)), smoothstep(.09,.04,abs(fs2.w-.34))); float foam = smoothstep(.20,.62,f.w+g.w*.2)*(.25+.75*bb);
+SH.liqV = HEAD + `layout(location=0) in vec3 aP; uniform mat4 uVP; uniform vec4 uLiq; uniform vec4 uLqc; uniform vec3 uLqU, uLqX, uLqZ; uniform float uT; out vec3 vW; out vec2 vL; void main(){ vec2 c = uLqc.xy+aP.xz*uLqc.z; float h = uLiq.x+(sin(c.x*.23+uT*1.3)+sin(c.y*.19-uT*1.1+c.x*.1))*uLqc.w; vL = c; vW = uLqX*c.x+uLqZ*c.y+uLqU*h; gl_Position = uVP*vec4(vW,1.); }`;
+SH.liqF = HEAD + `in vec3 vW; in vec2 vL; out vec4 o; uniform vec3 uLqX, uLqZ; uniform highp sampler3D uNz, uCe; uniform float uT; uniform vec4 uLqc;` + LIGHT + `
+void main(){ vec4 a = texture(uNz, vec3(vL*.028, uT*.030)), b = texture(uNz, vec3(vL.yx*.11, uT*.075)); float ds = length(uCam-vW); float am = .10+uLqc.w*.22; vec3 N = normalize(uLqU-uLqX*(a.x*am+b.x*am*.6/(1.+ds*.02))-uLqZ*(a.y*am+b.y*am*.6/(1.+ds*.02))), V = normalize(uCam-vW); bool un = dot(V,uLqU) < 0.; if(un) N = -N;
+  float F = .02+.98*pow(1.-max(dot(N,V),0.),5.); vec4 f = texture(uNz, vec3(vL*.045,uT*.01)), g = texture(uNz, vec3(vL*.35, uT*.02)); vec4 fb = texture(uCe, vec3(vL*.16, 0.)), fs2 = texture(uCe, vec3(vL*.45, .3)); float bb = max(smoothstep(.06,.03,abs(fb.w-.34)), smoothstep(.09,.04,abs(fs2.w-.34))); float foam = smoothstep(.20,.62,f.w+g.w*.2)*(.25+.75*bb);
   vec3 R = reflect(-V,N); vec3 col = uAmb*uLiqC*.6 + F*(uAmb*3.+uCcol*uCs.x*.02); float s = 0.; { vec3 L = uLp-vW; float d = length(L); L /= d; s += spec1(N,V,L,.10,.03)*uLs.z/(1.+d*d/uLs.w)*(smoothstep(uLs.x,uLs.y,dot(-L,uLd))+.03); } { vec3 L = uCl0-vW; float d = length(L); L /= d; s += spec1(N,V,L,.10,.03)*uCs.x/(1.+d*d/uCs.y); }
-  vec3 fc = lit(vW,N,normalize(N+g.xyz*.3),N,vec3(.80,.74,.60),.4,.04,vec3(.6),1.,.8,.15); col = mix(col+s, fc, foam*.55);
+  col += s; if(foam > .01) col = mix(col, lit(vW,N,normalize(N+g.xyz*.3),N,vec3(.80,.74,.60),.4,.04,vec3(.6),1.,.8,.15), foam*.55);
   o = vec4(fogged(col,vW), clamp(F*.8+foam*.5+.08+s*.4, 0., 1.)); }`;
 
 // ── 体の外（ぼけた部屋） ──
 SH.fsV = HEAD + `out vec2 vU; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vU = p; gl_Position = vec4(p*2.-1.,.99999,1.); }`;
-SH.skyF = HEAD + `in vec2 vU; out vec4 o; uniform mat4 uIv; uniform vec3 uPcol; uniform float uOut; uniform highp sampler3D uNz; uniform vec3 uRoom[2]; uniform vec4 uOpen; uniform vec3 uDark;` + LIGHT.replace('uniform vec3 uPo, uPa, uPcol;', 'uniform vec3 uPo, uPa;') + `
+SH.discV = HEAD + `uniform mat4 uVP; uniform vec4 uDk; uniform vec3 uDs, uDt; void main(){ float a = float(gl_VertexID)*.19635; gl_Position = uVP*vec4(uDk.xyz+(uDs*cos(a)+uDt*sin(a))*uDk.w,1.); }`; // つなぎ目の 丸（三角の ならび 32個）
+SH.discF = HEAD + `out vec4 o; void main(){ o = vec4(1.); }`;
+SH.skyF = HEAD + `in vec2 vU; out vec4 o; uniform mat4 uIv; uniform vec3 uPcol; uniform float uOut; uniform highp sampler3D uNz; uniform vec3 uRoom[2]; uniform vec4 uOpen, uHl, uHn; uniform vec3 uDark, uHc;` + LIGHT.replace('uniform vec3 uPo, uPa, uPcol;', 'uniform vec3 uPo, uPa;') + `
 float bx(vec2 p, vec2 c, vec2 h, float s){ vec2 d = smoothstep(h+s,h-s,abs(p-c)); return d.x*d.y; }
 void main(){ vec4 w = uIv*vec4(vU*2.-1.,1.,1.); vec3 d = normalize(w.xyz); vec2 q = vec2(dot(d,uRoom[0]), d.y); float f = dot(d,uRoom[1]); vec3 c = mix(vec3(.32,.26,.21), vec3(.62,.57,.50), smoothstep(-.4,.7,d.y));
-  c += (bx(q,vec2(-.42,.18),vec2(.23,.36),.10)+bx(q,vec2(.12,.18),vec2(.22,.36),.10))*vec3(3.2,3.5,3.8)*step(0.,f); c += bx(q,vec2(.72,-.12),vec2(.13,.18),.12)*vec3(1.5,.8,.35); c *= .85+.35*texture(uNz,d*.25).w; c = mix(c, vec3(.20,.13,.09), smoothstep(-.25,-.6,d.y)*.8); float k = max(smoothstep(.25,.75,dot(d,uOpen.xyz)), uOpen.w*smoothstep(-.35,.1,f)); o = vec4(mix(fogged(uDark, uCam+d*150.), c*uPcol*uOut, k), 400.); }`;
+  c += (bx(q,vec2(-.42,.18),vec2(.23,.36),.10)+bx(q,vec2(.12,.18),vec2(.22,.36),.10))*vec3(3.2,3.5,3.8)*step(0.,f); c += bx(q,vec2(.72,-.12),vec2(.13,.18),.12)*vec3(1.5,.8,.35); c *= .85+.35*texture(uNz,d*.25).w; c = mix(c, vec3(.20,.13,.09), smoothstep(-.25,-.6,d.y)*.8); float k = max(smoothstep(.25,.75,dot(d,uOpen.xyz)), uOpen.w*smoothstep(-.35,.1,f)); vec3 b = fogged(uDark, uCam+d*150.);
+  // となりの 場所が まだ 用意できていない 穴：同じ 太さの 管が 奥へ つづいている ものとして かく
+  if(uHn.w > .5){ vec3 n = uHn.xyz, q0 = uCam-uHl.xyz; float dn = dot(d,n), td = -dot(q0,n)/max(dn,1e-3); if(dn > 0. && td > 0. && length(q0+d*td) < uHl.w+.8){
+    vec3 op = q0-n*dot(q0,n), dp = d-n*dn; float A = dot(dp,dp)+1e-5, B = dot(op,dp), t = min((-B+sqrt(max(B*B-A*(dot(op,op)-uHl.w*uHl.w), 0.)))/A, td+90.); vec3 P = uCam+d*t, ax = P-uHl.xyz, N = -normalize(ax-n*dot(ax,n)+1e-4); vec4 n1 = texture(uNz,P*.045), n2 = texture(uNz,P*.21);
+    b = fogged(lit(P, N, normalize(N-n1.xyz*.16-n2.xyz*.18), N, uHc*(.85+.35*n1.w+.2*n2.w), .5, .03, vec3(.5,.2,.15), 1., .6, .22), P); } }
+  o = vec4(mix(b, c*uPcol*uOut, k), 400.); }`;
 
 // ── カメラの仕上げ ──
 SH.downF = HEAD + `in vec2 vU; out vec4 o; uniform sampler2D uS; uniform vec2 uD; void main(){ vec4 c = min(texture(uS,vU+uD*vec2(-1.,-1.)),30.)+min(texture(uS,vU+uD*vec2(1.,-1.)),30.)+min(texture(uS,vU+uD*vec2(-1.,1.)),30.)+min(texture(uS,vU+uD),30.); o = c*.25; }`;

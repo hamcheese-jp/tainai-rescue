@@ -134,3 +134,8 @@ class Field {
 
 // 物（食べもの・歯など）：外側が正の式から網を作る
 async function solid(f, min, max, h, mat) { const F = await new Field(f, min, max, h).build(); return F.mesh(mat, 0, 1); }
+// 写真の 明るさから、凹凸の 絵（かたむき x・y と 高さ）を 作る
+async function bumpOf(d, H) {
+  const h = new Float32Array(H * H), o = new Uint8Array(H * H * 4); let m = 0; for (let i = 0; i < h.length; i++) { h[i] = (d[i * 4] * 0.35 + d[i * 4 + 1] * 0.5 + d[i * 4 + 2] * 0.15) / 255; m += h[i]; } m /= h.length; const q = v => v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255);
+  for (let j = 0; j < H; j++) { const u = ((j + H - 1) % H) * H, w = ((j + 1) % H) * H, r = j * H; for (let i = 0; i < H; i++) { const k = (r + i) * 4; o[k] = q(0.5 + (h[r + (i + 1) % H] - h[r + (i + H - 1) % H]) * 2.2); o[k + 1] = q(0.5 + (h[w + i] - h[u + i]) * 2.2); o[k + 2] = q(0.5 + (h[r + i] - m) * 1.6); o[k + 3] = 255; } if ((j & 31) === 31) await Slice.rest(); } return o;
+}

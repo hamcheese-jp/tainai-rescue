@@ -10,8 +10,8 @@ const basisN = (p, n, s, sp = 0) => { const y = Math.abs(n[1]) > 0.9 ? [1, 0, 0]
 const Mission = {
   // ── はじめる・おわる ──
   start(id) { const d = MIS.find(x => x.id === id); startDive(d.from, d.how || 'out', { d, st: -1, t: 0, rage: 0, objs: [], cur: [], pals: [], carry: null, grip: null, T: 0, clock: d.limit || 0 }); },
-  async enter() {
-    const m = G.mis; if (!m) return; await Things.need(['ray', 'loop', 'spot', 'orb', ...(m.d.need || [])]); m.grip = null; m.T = 0; if (m.carry) { m.carry.p = V.mad(G.p, G.f, -(m.carry.r + 1)); m.carry.at = m.carry.p; }
+  async enter(cr) {
+    const m = G.mis; if (!m) return; await Things.need(['ray', 'loop', 'spot', 'orb', ...(m.d.need || [])]); m.grip = null; m.T = 0; if (m.carry && !cr) { m.carry.p = V.mad(G.p, G.f, -(m.carry.r + 1)); m.carry.at = m.carry.p; }
     if (G.W.id === m.d.zone && m.st < 0) this.next(); UI.mis();
   },
   next() {
@@ -28,13 +28,13 @@ const Mission = {
   tool() { const m = G.mis; return m && m.s && !m.over && m.s.tool && (G.W.id === m.d.zone) ? m.s : null; },
 
   // ── 道すじ：つぎに 行く所 ──
-  edges(id) { const z = Z[id]; return id === 'capillary' ? z.links : z.exits.map(e => e.to).filter(t => t !== 'end'); },
+  edges(id) { const z = Z[id]; return id === 'capillary' ? z.links : z.exits.filter(e => !e.nr).map(e => e.to).filter(t => t !== 'end'); },
   route(a, b) { if (a === b) return a; const from = { [a]: null }, q = [a]; while (q.length) { const c = q.shift(); for (const n of this.edges(c)) if (!(n in from)) { from[n] = c; if (n === b) { let x = n; while (from[x] !== a) x = from[x]; return x; } q.push(n); } } return null; },
   // つぎに 用意しておく 場所
-  soon() { const m = G.mis, h = G.W.id; if (!m) { const g = navGoal(), e = g && G.W.z.exits.find(e => e.at === g.p); return e && e.to !== 'end' ? e.to : null; } if (m.over) return null; const L = [m.d.zone, ...m.d.steps.slice(Math.max(m.st, 0)).map(s => s.zone || s.out).filter(Boolean)]; for (const t of L) if (t !== h && !(t === m.d.zone && m.st >= 0)) return this.route(h, t); return null; },
+  soon() { const m = G.mis, h = G.W.id; if (!m) { const g = navGoal(), e = g && G.exits.find(e => e.at === g.p); return e && e.to !== 'end' ? e.to : null; } if (m.over) return null; const L = [m.d.zone, ...m.d.steps.slice(Math.max(m.st, 0)).map(s => s.zone || s.out).filter(Boolean)]; for (const t of L) if (t !== h && !(t === m.d.zone && m.st >= 0)) return this.route(h, t); return null; },
   goal() {
-    const m = G.mis; if (!m || m.over) return null; const s = m.s, to = !s ? m.d.zone : s.out ? s.out : s.zone || m.d.zone, z = G.W.z; if (G.W.id !== to) { const n = this.route(G.W.id, to), e = z.exits.find(e => e.to === n); return e ? { p: e.at, n: e.label } : null; }
-    if (s && s.out) return s.at ? { p: s.at, n: '体の外へ' } : z.out ? { p: V.mad(z.out.p, z.out.a, -(z.outAt || 9) - 0.6), n: '体の外へ' } : null; let b = null, bd = 1e9; for (const o of m.cur) { if (o.done || o.open) continue; const l = V.dist(o.at, G.p); if (l < bd) { bd = l; b = o; } } return b ? { p: b.at, n: b.nm || m.d.goal || '目標', o: b } : null;
+    const m = G.mis; if (!m || m.over) return null; const s = m.s, to = !s ? m.d.zone : s.out ? s.out : s.zone || m.d.zone, z = G.W.z; if (G.W.id !== to) { const n = this.route(G.W.id, to), e = G.exits.find(e => e.to === n && !e.nr) || G.exits.find(e => e.to === n); return e ? { p: e.at, n: e.label } : null; }
+    if (s && s.out) return s.at ? { p: s.at, n: '体の外へ' } : z.out ? { p: outPt(z), n: '体の外へ' } : null; let b = null, bd = 1e9; for (const o of m.cur) { if (o.done || o.open) continue; const l = V.dist(o.at, G.p) - (o === m.to ? 14 : 0); if (l < bd) { bd = l; b = o; } } m.to = b; /* 案内の 矢印が 2つの 間で 行ったり来たり しないように */ return b ? { p: b.at, n: b.nm || m.d.goal || '目標', o: b } : null;
   },
   prog() { const m = G.mis, s = m.s; if (!s || !m.cur.length) return [0, '']; let v = 0, n = 0; for (const o of m.cur) { v += o.done ? 1 : (1 - o.hp / o.max) * (o.open ? 0.9 : 0.8); if (o.done) n++; } return [v / m.cur.length, m.cur.length > 1 ? `${n} / ${m.cur.length}` : '']; },
 
@@ -85,7 +85,7 @@ const Mission = {
     const s = m.s; m.b = null; if (!s || s.tool !== 'beam' || !G.trig || G.hold) return; const o0 = Hero.muzzle || G.p; let to = this.aim('beam'), tg = null; if (to) tg = m.cur.filter(o => o.by === 'beam' && !o.done).sort((a, b) => V.dist(a.at, to) - V.dist(b.at, to))[0]; else to = V.mad(G.cam, G.camF, rayWall(G.cam, G.camF, 70)); const d = V.sub(to, o0), l = V.len(d), u = V.mul(d, 1 / (l || 1)); G.aimT = 1; Hero.recoil = 0.25; m.b = { o: o0, u, l: tg ? Math.max(0.3, l - tg.r * 0.8) : l, wet: s.wet }; const e = V.mad(o0, u, m.b.l); m.bs = (m.bs || 0) - dt;
     if (s.wet) { for (let i = 0; i < 2; i++) pt(s.wet, V.mad(o0, u, 0.2), V.mad(V.mul(u, 34), V.rand(), 2.5), rnd(0.10, 0.24), 0.9, { g: G.W.z.air ? -6 : 0, k: 0.1 }); if (m.bs <= 0) { m.bs = 0.16; Snd.noise(0, 0.22, 'bandpass', 1500, 1100, 0.7, 0.16, 0.05); } if (tg && Math.random() < dt * 30) burst(s.wet, e, 2, 8, 0.2, 0.7, { g: -9 }, V.mul(u, -1)); }
     else { if (m.bs <= 0) { m.bs = 0.12; Snd.tone(0, 0.10, 'square', 1500, 1200, 0.018); if (tg) Snd.noise(0, 0.08, 'highpass', 3200, 2000, 2, 0.14, 0.002); } if (Math.random() < dt * 22) pt(tg ? 6 : 8, e, V.mad(V.rand(), u, -2), rnd(0.12, 0.35), 0.8, { k: 1, g: 1 }); }
-    if (tg) this.apply(tg, dt); else if (!s.wet && l < 60) { m.off = (m.off || 0) + dt; if (s.no && s.no(to, m)) { annoy(60 * dt); G.shake = 0.4; } if (m.off > 0.35) { m.off = 0; const q = unwarp(to); G.wounds.push({ p: q, a: 0.02, n: wallN(to) }); if (G.wounds.length > 12) G.wounds.shift(); annoy(5); if (!m.saidOff) { m.saidOff = 1; UI.msg('元気な所を 焼いてしまった！ 目標だけを ねらって'); } } }
+    if (tg) this.apply(tg, dt); else if (!s.wet && l < 60) { m.off = (m.off || 0) + dt; if (s.no && s.no(to, m)) { annoy(60 * dt); G.shake = 0.4; } if (m.off > 0.35) { m.off = 0; const q = unwarp(to); if (G.wounds.length > 11) G.wounds.shift(); G.wounds.push({ p: q, a: 0.02, n: wallN(to) }); if (G.wounds.length > 12) G.wounds.shift(); annoy(5); if (!m.saidOff) { m.saidOff = 1; UI.msg('元気な所を 焼いてしまった！ 目標だけを ねらって'); } } }
   },
   // ── 絵 ──
   draw(put, C) {
@@ -103,7 +103,5 @@ const Mission = {
     if (m.s && m.s.draw && here) m.s.draw(m, put, C);
   },
 };
-CELLM.ray = () => lathe([[1, 1], [1, 0]], 8);
-TH.loop = () => [(x, y, z) => Math.hypot(Math.hypot(x, z) - 1, y) - 0.05, [-1.15, -0.15, -1.15], [1.15, 0.15, 1.15], 0.045];
 Object.assign(LOOK, { ray: { mat: 9, col: [0.5, 2.6, 1.0, 2] }, orb: { mat: 9, col: [1, 1, 1, 1] }, orbT: { mat: 7, col: [0.5, 0.3, 0.9, 1] }, wire: { mat: 5, col: [0.75, 0.78, 0.8, 0], pm: [0.25, 0.8, 0, 0], bf: [0, 1] }, loop: { mat: 5, col: [0.95, 0.92, 0.80, 0], pm: [0.2, 0.8, 0, 0], bf: [0, 1] } });
 Snd.fanfare = () => { [[0, 784], [0.13, 988], [0.26, 1175], [0.42, 1568]].forEach(([t, f]) => { Snd.tone(t, 0.5, 'triangle', f, f, 0.16, 0.01); Snd.tone(t, 0.6, 'sine', f / 2, f / 2, 0.12, 0.01); }); };

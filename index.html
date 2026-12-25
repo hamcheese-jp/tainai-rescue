@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#2a0c09"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="体内レスキュー"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });</script>
-<link rel="stylesheet" href="style.css?v=my2kx8z6">
+<link rel="stylesheet" href="style.css?v=my2vimzj">
 </head>
 <body>
 <canvas id="cv" aria-label="体の中の映像"></canvas>
@@ -23,7 +23,7 @@
     <div id="vit"><canvas id="ecg" width="150" height="30"></canvas><span id="bpm"></span></div>
     <div id="tall"></div>
   </div>
-  <div id="right"><button id="bt-pause" aria-label="ひと休み">Ⅱ</button><canvas id="map" width="150" height="235" aria-label="いまの場所"></canvas><div id="stat"></div></div>
+  <div id="right"><button id="bt-pause" aria-label="ひと休み">Ⅱ</button><div id="map" role="img" aria-label="いまの場所の 断面図"><i></i></div><div id="stat"></div></div>
   <button id="mis"><span id="mis-t"></span><i><u></u></i><small id="mis-c"></small></button>
   <div id="marks"></div>
   <div id="ret"></div>
@@ -48,7 +48,7 @@
 
 <main id="title">
   <header><h1>体内レスキュー</h1><p id="rank"></p></header>
-  <div id="fig"><canvas id="fig-c" width="300" height="470" aria-label="全身の図"></canvas><div id="pins"></div></div>
+  <div id="fig"><img id="fig-i" alt="全身の 断面図（図の 左が 患者さんの 右）"><b>R</b><b>L</b><div id="pins"></div></div>
   <section id="sheet">
     <nav><button data-tab="cases" class="on">治療の任務</button><button data-tab="free">自由に探検</button></nav>
     <div id="cases" class="list"></div>
@@ -60,23 +60,27 @@
 <div id="panel" class="off" role="dialog" aria-modal="true"></div>
 <div id="boot"><h1>体内レスキュー</h1><p id="boot-t">カメラを じゅんびしています</p><i><u></u></i></div>
 
-<script src="src/config.js?v=my2kx8z6"></script>
-<script src="src/util.js?v=my2kx8z6"></script>
-<script src="src/sdf.js?v=my2kx8z6"></script>
-<script src="src/shaders.js?v=my2kx8z6"></script>
-<script src="src/render.js?v=my2kx8z6"></script>
-<script src="src/audio.js?v=my2kx8z6"></script>
-<script src="src/photos.js?v=my2kx8z6"></script>
-<script src="src/world.js?v=my2kx8z6"></script>
-<script src="src/things.js?v=my2kx8z6"></script>
-<script src="src/hero.js?v=my2kx8z6"></script>
-<script src="src/game.js?v=my2kx8z6"></script>
-<script src="src/host.js?v=my2kx8z6"></script>
-<script src="src/map.js?v=my2kx8z6"></script>
-<script src="src/organs.js?v=my2kx8z6"></script>
-<script src="src/mission.js?v=my2kx8z6"></script>
-<script src="src/cases.js?v=my2kx8z6"></script>
-<script src="src/cloud.js?v=my2kx8z6"></script>
-<script src="src/ui.js?v=my2kx8z6"></script>
+<script src="src/config.js?v=my2vimzj"></script>
+<script src="src/util.js?v=my2vimzj"></script>
+<script src="src/sdf.js?v=my2vimzj"></script>
+<script src="src/shaders.js?v=my2vimzj"></script>
+<script src="src/render.js?v=my2vimzj"></script>
+<script src="src/audio.js?v=my2vimzj"></script>
+<script src="src/photos.js?v=my2vimzj"></script>
+<script src="src/world.js?v=my2vimzj"></script>
+<script src="src/things.js?v=my2vimzj"></script>
+<script src="src/hero.js?v=my2vimzj"></script>
+<script src="src/game.js?v=my2vimzj"></script>
+<script src="src/move.js?v=my2vimzj"></script>
+<script src="src/link.js?v=my2vimzj"></script>
+<script src="src/scene.js?v=my2vimzj"></script>
+<script src="src/host.js?v=my2vimzj"></script>
+<script src="src/map.js?v=my2vimzj"></script>
+<script src="src/organs.js?v=my2vimzj"></script>
+<script src="src/ports.js?v=my2vimzj"></script>
+<script src="src/mission.js?v=my2vimzj"></script>
+<script src="src/cases.js?v=my2vimzj"></script>
+<script src="src/cloud.js?v=my2vimzj"></script>
+<script src="src/ui.js?v=my2vimzj"></script>
 </body>
 </html>

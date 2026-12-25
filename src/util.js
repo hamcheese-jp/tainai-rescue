@@ -84,7 +84,9 @@ const NZ = (() => {
 // 重い計算を こまぎれに する。job.bg のときは 1コマに 少しずつ（遊びながら 次の場所を 用意する）
 const Slice = {
   t: performance.now(), q: [],
-  async rest(job) { if (job && job.abort) throw job; const u = performance.now() - Slice.t; if (job && job.bg) { if (u > job.ms) { await new Promise(r => Slice.q.push(r)); if (job.abort) throw job; } } else if (u > 14) { await Slice.next(); Slice.t = performance.now(); } },
+  // 遊んでいる間は、1枚の 絵ごとに 少し（soft ミリ秒）だけ 進めて、つづきは つぎの 絵の あとで
+  soft: () => 0, tm: 0,
+  async rest(job) { if (job && job.abort) throw job; const u = performance.now() - Slice.t, ms = job ? job.bg && job.ms : Slice.soft(); if (ms) { if (u > ms) { await new Promise(r => { Slice.q.push(r); if (!Slice.tm) Slice.tm = setTimeout(() => { Slice.tm = 0; Slice.flush(); }, 120); }); if (job && job.abort) throw job; } } else if (u > 14) { await Slice.next(); Slice.t = performance.now(); } },
   // 画面に いちど もどす。setTimeout は 裏の タブで 1秒ずつに 遅くなるので、使えるときは MessageChannel
   next: (() => { if (typeof MessageChannel === 'undefined' || typeof document === 'undefined') return () => new Promise(r => setTimeout(r)); const c = new MessageChannel(), w = []; c.port1.onmessage = () => { const f = w.shift(); f && f(); }; return () => new Promise(r => { w.push(r); c.port2.postMessage(0); }); })(),
   flush() { if (!Slice.q.length) return; const q = Slice.q; Slice.q = []; Slice.t = performance.now(); q.forEach(r => r()); },
