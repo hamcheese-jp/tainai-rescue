@@ -41,7 +41,10 @@ const MapArt = {
     wax: [404, 168], epis: [334, 190], caries: [334, 214], fishbone: [334, 238], anis: [403, 499], bezoar: [382, 484], peanut: [300, 393], battery: [341, 320], polyp: [424, 612], clot: [378, 112], pneumo: [255, 432],
     stone: [301, 576], bstone: [334, 756], iron: [257, 716], sweat: [147, 546], tear: [307, 148], cancer: [262, 498], ie: [364, 424], amy: [318, 72],
   },
-  pin(d) { const a = this.pins[d.id] || this.on(this.at[d.zone][2], 0.5), b = this.d('body'); return [a[0] / b.w * 100, a[1] / b.h * 100]; },
+  // 場所の 印（全身の図の 上）。頭の 中は 別の 図を 使っているので、ここで きめる
+  spots: { ear: [404, 168], midear: [392, 172], cochlea: [382, 168], brain: [318, 72], nose: [334, 186], mouth: [334, 214], throat: [334, 240], eye: [307, 148] },
+  pct(a) { const b = this.d('body'); return [a[0] / b.w * 100, a[1] / b.h * 100]; },
+  pin(d) { return this.pct(this.pins[d.id]); }, spot(z) { return this.pct(this.spots[z] || (z === 'vessel' ? [346, 420] : this.on(this.at[z][2], 0.5))); },
   // 通り道の 上の 点（t：道のりの 割合）
   on(P, t) {
     if (!P.f) {

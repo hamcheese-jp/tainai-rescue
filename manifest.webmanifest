@@ -1,14 +1,14 @@
 {
-  "name": "体内レスキュー",
-  "short_name": "体内レスキュー",
+  "name": "体内RESCUE",
+  "short_name": "体内RESCUE",
   "description": "小さくなって本物の人の体の中へ入り、病気やけがを治す3Dゲーム",
   "lang": "ja",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0303",
-  "theme_color": "#2a0c09",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

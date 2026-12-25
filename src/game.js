@@ -157,7 +157,7 @@ function step(dt) {
   if (play && G.fly > 0) { G.fly -= dt; const q = tube(G.p), a = G.W.path.at(Math.min(q.s + 1.5, G.W.path.len)), d = V.norm(V.add(V.mul(a.d, 3), V.sub(a.p, G.p))); G.v = V.lerp(G.v, V.add(V.mul(d, 31), [0, 3 * Math.sin(G.fly * 2.4), 0]), Math.min(1, dt * 9)); } // 息に のって 入る
   G.nt = Math.max(0, (G.nt || 0) - dt); SOLID = G.nt > 0 ? 0 : 1; look(dt, play); const { mode, vis, up, face, r, ix, wet, wind } = move(dt, play);
   let q = V.mad(G.p, G.v, dt); for (let i = 0; i < 3; i++) { const d = free(q), rr = 0.36; if (d < rr) { const n = wallN(q); q = V.mad(q, n, Math.min(rr - d, 0.8)); const vn = V.dot(G.v, n); if (vn < 0) { G.v = V.mad(G.v, n, -vn); if (vn < -15 && wind > 22 && play) { hurt(clamp(-vn * 0.32, 4, 16), '壁に たたきつけられた'); annoy(3); } } } }
-  SOLID = 0; const F = G.W.F; if (!Near.at(q)) for (let i = 0; i < 3; i++) q[i] = clamp(q[i], F.min[i] + 0.4, F.max[i] - 0.4); G.p = q;
+  SOLID = 0; const F = G.W.F; if (!Near.at(q)) for (let i = 0; i < 3; i++) q[i] = clamp(q[i], F.min[i] + 0.4, F.max[i] - 0.4); G.p = q; if (G.show) { G.p = V.mad(G.show.p || (G.show.p = q), G.u, 0.14 * Math.sin(G.t * 1.1)); G.v = V.mad(V.mul(flowAt(G.p), 0.6), G.f, 3.2); } // 題字の 画面：流れの 中で 同じ所に いる
   if (face) G.body = V.norm(V.lerp(G.body, face, Math.min(1, dt * (mode === 'walk' || mode === 'climb' ? 11 : 5)))); else if (mode === 'ride' || mode === 'hold') G.body = V.norm(V.lerp(G.body, G.f, Math.min(1, dt * 4)));
   G.upv = V.norm(V.lerp(G.upv || up, up, Math.min(1, dt * 14))); let bf = G.body; if (mode !== 'swim' && mode !== 'climb' && mode !== 'hold') { bf = V.sub(bf, V.mul(G.upv, V.dot(bf, G.upv))); bf = V.len(bf) < 0.05 ? V.norm(V.cross(r, G.upv)) : V.norm(bf); }
   if (play) {
@@ -167,7 +167,7 @@ function step(dt) {
   Host.step(dt); if (z.live) z.live(dt, z); G.grow *= Math.exp(-dt * 2.6); stepEnts(dt); stepShots(dt); Mission.step(dt); G.jaw += (G.jawT - G.jaw) * Math.min(1, dt * 13);
   // 粒
   for (const a of G.pts) { a.l -= dt; const fl2 = a.k > 0 && a.ty !== 8 ? flowAt(a.p) : [0, 0, 0]; a.v = V.mad(a.v, V.sub(fl2, a.v), Math.min(1, dt * a.k)); a.v = V.mad(a.v, G.Up, a.g * dt); a.p = V.mad(a.p, a.v, dt); if (a.g < -5 && free(a.p) < 0.03) { a.v = [0, 0, 0]; a.g = 0; a.k = 0; a.l = Math.min(a.l, 1.2); } if (a.grow) a.s += a.grow * dt; } G.pts = G.pts.filter(a => a.l > 0);
-  camera(dt); G.kind = mode; Hero.pose({ p: G.p, f: bf, u: mode === 'swim' ? G.u : G.upv, aim: G.f, aimT: Math.min(1, G.aimT * 2.5), sp: vis, mode, roll: mode === 'swim' ? clamp(-ix * 0.35, -0.4, 0.4) : 0, act: G.cleaning ? 'clean' : '' }, G.t, dt); Hero.dirt = lerp(Hero.dirt, G.wounds.length ? 0.35 : mode === 'swim' ? 0.2 : 0, dt * 0.2);
+  camera(dt); G.kind = mode; if (G.show) Hero.ph = showNow()[6] + 0.30 * Math.sin(G.t * 0.9); Hero.pose({ p: G.p, f: bf, u: mode === 'swim' ? G.u : G.upv, aim: G.f, aimT: Math.min(1, G.aimT * 2.5), sp: vis, mode, roll: mode === 'swim' ? clamp(-ix * 0.35, -0.4, 0.4) : 0, act: G.cleaning ? 'clean' : '' }, G.t, dt); Hero.dirt = lerp(Hero.dirt, G.wounds.length ? 0.35 : mode === 'swim' ? 0.2 : 0, dt * 0.2);
   Snd.tick({ wind: clamp(Math.abs(z.wind ? G.br * 0.16 : 0) + Math.abs(G.gust) / 90 + V.len(G.v) / 160, 0, 1), water: (z.kind >= 8 ? 0.35 : 0.08) + (wet ? 0.4 : 0), gas: Math.sin(G.t * 1.55) * (play ? 1 : 0.4), gas2: Math.cos(G.t * 1.55) < 0 });
 }
 function bub() { if (Hero.mouth) { pt(1, V.mad(Hero.mouth, V.rand(), 0.06), V.mad(V.mul(G.Up, 3), V.rand(), 1), rnd(0.05, 0.22), rnd(1, 2.4), { g: 7, k: 2 }); if (Math.random() < 0.3) Snd.bubble(); } }
@@ -198,8 +198,15 @@ const exitR = e => e.r + (e.r < 2 ? 0.5 : e.r < 4 ? 1.1 : 2.2);
 function go(id, how, ex) { if (G.busy) return; G.busy = true; finish(ex && ex.end || 'exit'); }
 
 // ── カメラ：後ろからついていく。壁に近いときは寄る ──
+// 題字の 画面の カメラ：[横の 角度, 上下の 角度, 遠さ, 見る所の 上ずれ, 右ずれ]（横の 角度 0 は まうしろ）。ゆっくり まわりこむ
+// はじめの 画面：顔が 見える 前からの カメラ。[横の角度（3.14で 真正面）, 縦, 遠さ, 見る 高さ, 横ずれ, 光の 側（顔の 向く ほう）, 泳ぐ しぐさの 位相]
+const SHOW = { tall: [2.6, -0.05, 1.55, 0.74, -0.17, 1, 4.5], wide: [-2.75, -0.05, 1.4, 0.66, 1.2, -1, 4.5] }, showNow = () => SHOW[R.cv.clientWidth < R.cv.clientHeight ? 'tall' : 'wide'];
+function showCam() {
+  const [y0, pi, d, up, sx] = showNow(), ya = y0 + 0.07 * Math.sin(G.t * 0.21), U = G.u, F = V.norm(V.mad(G.body, U, -V.dot(G.body, U))), S = V.cross(F, U), dir = V.mad(V.mul(V.mad(V.mul(F, -Math.cos(ya)), S, Math.sin(ya)), Math.cos(pi)), U, Math.sin(pi));
+  G.cam = V.mad(G.show.p || G.p, dir, d); const wd = R.cv.clientWidth / R.cv.clientHeight, u2 = up + (wd < 1 ? 0.10 * clamp((wd - 0.46) / 0.1, 0, 1) : 0); G.camF = V.norm(V.sub(V.mad(V.mad(G.show.p || G.p, U, u2), S, sx), G.cam)); G.dist = d; G.nr = 0.05; G.roll = 0; Hero.fade = 1;
+}
 function camera(dt) {
-  SOLID = 1;
+  if (G.show) return showCam(); SOLID = 1;
   const z = G.W.z, tight = clamp(free(G.p) * 1.5, 1.2, 9), want = G.first ? 0 : clamp(z.cam || (z.kind === 8 ? 8.5 : 5.4), 0, tight + 3), qz = G.first ? 0 : G.sq || 0, back = V.mul(G.f, -1), d = V.norm(V.mad(back, G.u, G.first ? 0 : lerp(0.10, 0.02, qz))), room = b => Math.min(want, Math.max(rayWall(b, d, want + 0.5) - 0.45, 0.25)); const b0 = G.first ? 0.45 : lerp(0.85, 0.12, qz); let bh = b0;
   // 天井や 壁の すぐそばでは、カメラの 支点を 頭の上から 体の まん中へ 下げる（支点が 壁に 当たって カメラが 主人公に くっつくのを ふせぐ。見る先も いっしょに 下げて、向きは かえない）
   if (!G.first) { let h = 0, m = -9; for (let i = 0; i < 5; i++) { const q = bh * (1 - i / 4), f = free(V.mad(G.p, G.u, q)); if (f > (G.kind === 'swim' ? 0.45 : 0.3)) { h = q; break; } if (f > m) { m = f; h = q; } } G.bh = G.fast || G.bh == null ? h : lerp(G.bh, h, Math.min(1, dt * (h < G.bh ? 10 : 2.5))); bh = G.bh; } let base = V.mad(G.p, G.u, bh);

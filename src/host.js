@@ -110,6 +110,7 @@ async function finish(k) {
   if (G.mode === 'end' || G.mis && Mission.finish(k)) return; G.mode = 'end'; G.busy = true; const lost = k === 'lost'; if (lost) { G.coin = Math.floor(G.coin / 2); } await UI.fade(1, k === 'exit' ? 1500 : 700); G.ev = null; G.eat = null; G.tool = null; G.gust = 0; G.reflux = null; Save.d.coin += G.coin; Save.d.dives++; if (!lost) Save.d.home++; Save.put(); UI.result(ENDS[k] || ENDS.out, lost ? `${G.why || '力つきた'}。集めたコインは 半分に なった。` : null);
 }
 async function dive(id, how, mis) { // 出発
+  G.show = null; // はじめの 画面の しかけは ここで 切る
   G.mis = mis || null; G.pose = mis ? mis.d.pose : Save.d.pose || 'stand'; G.climb = null; G.trig = false; G.turn = 0; G.pee = 60;
   G.size = Z[id].size || 2; Object.assign(G, { hp: 100, air: 100, irr: 0, coin: 0, loot: [], cleaned: 0, nf: 0, seen: {}, ride: null, act: false, hold: false, reflux: null, steam: 0, drop: 0, gust: 0, rollT: 0, roll: 0, flow: [0, 0, 0], why: '', from: id }); for (const w of World.cache.values()) { w.pop = 0; w.z = zoneOf(w.id); } await enter(id, how || 'out'); G.mode = 'play';
 }

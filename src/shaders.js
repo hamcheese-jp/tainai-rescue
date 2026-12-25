@@ -265,23 +265,49 @@ mat4 bone(){ return uBn[int(aB.x)]*aW.x + uBn[int(aB.y)]*aW.y + uBn[int(aB.z)]*a
 SH.divV = HEAD + SKIN + `out vec3 vP, vW, vN; out vec4 vM; void main(){ mat4 b = bone(); vec4 w = b*vec4(aP,1.); vP = aP; vW = w.xyz; vN = mat3(b)*aN; vM = aM; gl_Position = uVP*w; }`;
 SH.shDivV = HEAD + SKIN + `void main(){ gl_Position = uVP*bone()*vec4(aP,1.); }`;
 SH.divF = HEAD + `in vec3 vP, vW, vN; in vec4 vM; out vec4 o; uniform highp sampler3D uNz; uniform vec3 uC[4]; uniform float uDirt, uFade;` + LIGHT + `
+// 顔：目・まゆ・くちびる・ひげの そりあと。形の 上に、もとの 姿勢の 場所 p で かく（遠くでも 線が くずれない）
+float ln(float d, float w, float a){ return 1.-smoothstep(w-a, w+a, abs(d)); }
+float g2(vec2 d, vec2 w){ d /= w; return exp(-dot(d,d)); }
+void face(vec3 p, inout vec3 al, inout float r, inout float co, inout vec3 bp, inout vec3 ss){
+  float x = abs(p.x), y = p.y, a = clamp(length(fwidth(p))*.55, .00022, .004), sd = p.x < 0. ? -1. : 1., h = texture(uNz, p*31.).w, k; vec2 q = vec2(x,y);
+  al *= mix(vec3(1.), vec3(1.05,.86,.82), clamp(g2(q-vec2(.046,1.622),vec2(.020,.016))+g2(q-vec2(0.,1.612),vec2(.010,.008))*.8,0.,1.)*.26);   // ほお・鼻先の 赤み
+  k = smoothstep(1.606,1.592,y)*smoothstep(-.02,.05,p.z)*(1.-smoothstep(.0,.006,y-1.584)*smoothstep(.030,.045,x)); al *= mix(vec3(1.), vec3(.83,.86,.90), k*(.55+.8*h));   // ひげの そりあと
+  al *= 1.-.30*g2(q-vec2(.026,1.6575),vec2(.017,.0060))-.14*g2(q-vec2(.030,1.6375),vec2(.012,.0045))-.22*g2(q-vec2(.0165,1.6500),vec2(.0050,.0090))-.20*g2(q-vec2(0.,1.6015),vec2(.012,.0032))-.10*g2(q-vec2(.0235,1.5965),vec2(.0040,.0110));   // 目の まわり・鼻の つけ根と 下・口の よこの かげ
+  // 目
+  { float s = (x-.0322)/.0154, c0 = max(1.-s*s,0.), y0 = 1.6464+.0017*s, up = y0+.0049*pow(c0,.58)*(1.-.05*s), lo = y0-.0036*pow(c0,.85)*(1.+.20*s), in0 = smoothstep(-a,a,up-y)*smoothstep(-a,a,y-lo)*step(abs(s),1.);
+    float cy = up+.0031+.0009*s, cz = (y-cy)/.0011; bp.y += .32*cz*exp(-cz*cz)*smoothstep(1.1,.7,abs(s)); al *= 1.-.45*ln(y-cy, .00035, a+.0004)*smoothstep(1.15,.75,abs(s));   // 二重の 線
+    vec2 e = q-vec2(.0320,1.6469); float d = length(e); vec3 c = vec3(.60,.585,.57)*(1.-.45*smoothstep(.5,1.,abs(s)))*(1.-.55*smoothstep(.0034,.0,up-y));
+    vec3 ir = mix(vec3(.26,.115,.040), vec3(.070,.030,.012), smoothstep(.0022,.0050,d))*(.8+.5*texture(uNz,vec3(atan(e.y,e.x)*1.6,d*30.,.3)).w); ir *= 1.-.6*smoothstep(-.0010,.0035,e.y); ir = mix(ir, vec3(.003), 1.-smoothstep(.0024-a,.0024+a,d)); ir = mix(ir, vec3(.010), smoothstep(.0046,.0057,d)); c = mix(c, ir, 1.-smoothstep(.0059-a,.0059+a,d));
+    c = mix(c, vec3(1.7), (1.-smoothstep(.0009,.0009+a*1.3,length(e-vec2(-.0019*sd,.0020))))*.9); c = mix(c, vec3(.40,.18,.15), smoothstep(-.80,-.97,s)*.8); al = mix(al, c, in0); r = mix(r, .20, in0); ss *= 1.-in0*.85; bp *= 1.-in0;
+    k = ln(y-up-.0002, mix(.0007,.0016,smoothstep(-1.,.7,s)), a)*smoothstep(1.17,1.02,abs(s)); al = mix(al, vec3(.006,.004,.0035), k); r = mix(r,.75,k); ss *= 1.-k; k = ln(y-lo+.0001, .0003, a+.0002)*smoothstep(1.05,.85,abs(s))*.6; al = mix(al, vec3(.045,.020,.015), k); ss *= 1.-k; }
+  // まゆ：内がわは 低く 太く、外へ すっと 上がって 細く
+  { float t = (x-.0112)/.0385, yb = 1.6604+.0128*t-.0064*t*t*t, w = mix(.0037,.0008,smoothstep(.25,1.,t))*smoothstep(-.05,.12,t); float hr = .5+.5*sin((x+(y-yb)*mix(.4,2.2,t))*2500.+h*8.); k = smoothstep(w+a+.0003, w*.72, abs(y-yb))*smoothstep(-.04,.03,t)*smoothstep(1.02,.94,t); k *= mix(.97, .74+.26*hr, smoothstep(.0011,.0004,a)); al = mix(al, vec3(.014,.009,.007), k); r = mix(r,.7,k); ss *= 1.-k; }
+  // 口：上くちびるは うすく、下は 少し あつく。はしを ほんの 少し 上げる
+  { float t = clamp(x/.0240,0.,1.), ym = 1.5790-.0009*g2(vec2(x,0.),vec2(.0035,1.))+.0026*smoothstep(.009,.026,x), u = .0050*sqrt(max(1.-t*t,0.))*(1.-.26*g2(vec2(x,0.),vec2(.0026,1.))), l = .0066*sqrt(max(1.-pow(x/.0200,2.),0.)), z = (y-ym)/.0016;
+    k = max(smoothstep(-a,a,ym+u-y)*smoothstep(-a,a,y-ym), smoothstep(-a,a,y-ym+l)*smoothstep(-a,a,ym-y)); al = mix(al, al*vec3(.92,.66,.62), k); r = mix(r, .38, k); al *= 1.-.12*k*step(ym,y); bp.y += .55*z*exp(-z*z)*smoothstep(1.05,.85,x/.0245);
+    al *= 1.-.30*g2(vec2(x,y-(ym-l-.0030)),vec2(.014,.0024)); k = ln(y-ym, .0004+.0004*(1.-t), a)*smoothstep(1.05,.93,x/.0245); al = mix(al, vec3(.055,.018,.015), k); ss *= 1.-k*.7; al *= 1.-.34*g2(vec2(x-.0256,y-ym-.0004),vec2(.0024,.0026)); }
+  k = (1.-smoothstep(.55,1.1,length((q-vec2(.0062,1.6042))/vec2(.0031,.0019))))*step(.094,p.z)*.95; al = mix(al, vec3(.030,.010,.008), k); ss *= 1.-k;   // 鼻の あな
+}
+// 耳の 中の ひだ：ふちの 内がわの みぞと、まん中の くぼみ
+float ear(vec3 p){ vec2 q = vec2(p.y-1.640,p.z+.012); float d = length(q/vec2(.0290,.0165)), t = smoothstep(-.010,.012,q.x-q.y*.6); return 1.-.45*exp(-pow((d-.70)/.10,2.))*t-.62*smoothstep(1.,.45,length((q-vec2(-.0035,.0060))/vec2(.0110,.0070))); }
 void main(){ if(uFade < 1. && ign(gl_FragCoord.xy) > uFade) discard;
   vec3 N = normalize(vN), G = N, p = vP; int m = int(vM.x+.5); vec4 n1 = texture(uNz, p*1.4), n2 = texture(uNz, p*9.); vec3 al = vec3(.04), em = vec3(0.); float r = .62, f0 = .035, co = 0., cr = .2; vec3 bp = n1.xyz*.10+n2.xyz*.11, ss = vec3(.06);
-  float cl = sin(p.x*900.)*sin(p.y*900.); vec3 wk = texture(uNz, vec3(p.x*2.6,p.y*4.2,p.z*2.6)).xyz;
-  if(m == 0){ al = uC[0]*(1.+n1.w*.18+cl*.03); r = .85; bp = wk*.34+n2.xyz*.05; float pk = smoothstep(.004,.0,abs(max(abs(abs(p.x)-.075)-.040,abs(p.y-1.315)-.045)))*step(0.,p.z); al *= 1.-.45*pk-.35*smoothstep(.004,.0,abs(p.x))*step(0.,p.z)*step(p.y,1.45); }   // シャツ：胸ポケット・前立て
-  if(m == 9){ al = uC[1]*(1.+n1.w*.22+cl*.04); r = .86; bp = wk*.40+n2.xyz*.05; al *= 1.-.35*smoothstep(.005,.0,abs(p.y-.755))*step(.15,abs(p.x)); }   // ズボン
-  if(m == 1){ al = uC[2]*(1.+n1.w*.14); r = .62; bp = wk*.22+n2.xyz*.08; float zp = smoothstep(.005,.0,abs(abs(p.y-1.20)-.085)); al = mix(al, vec3(.02), zp*step(p.z,-.2)*.8); al = mix(al, vec3(.78,.79,.76), smoothstep(.006,.003,abs(p.y-1.335))*step(p.z,-.2)); }   // リュック：チャックと反射テープ
+  float pw = clamp(length(fwidth(p))*.6, .0003, .006), cl = sin(p.x*900.)*sin(p.y*900.); vec3 wk = texture(uNz, vec3(p.x*2.6,p.y*4.2,p.z*2.6)).xyz; float sg = p.x < 0. ? -1. : 1., arm = smoothstep(.185,.225,abs(p.x)); vec3 d1 = normalize(mix(vec3(.80*sg,.62,.15), vec3(.42*sg,.90,.25), m == 9 ? smoothstep(.75,.45,p.y) : arm)), d2 = normalize(cross(d1,vec3(.1,.05,1.))), d3 = cross(d1,d2), cq = vec3(dot(p,d1)*4.6,dot(p,d2)*1.15,dot(p,d3)*1.7); vec4 cf = texture(uNz, cq+.013*sg), cg = texture(uNz, cq*vec3(2.1,1.9,2.)+.37); vec3 fold = (d1*cf.x+d2*cf.y*.25+d3*cf.z*.37)*.42+(d1*cg.x+d2*cg.y*.23+d3*cg.z*.36)*.15;
+  if(m == 0){ al = uC[0]*(1.+n1.w*.12+cl*.03+cf.w*.14); r = .85; bp = fold+wk*.06+n2.xyz*.035; float pk = smoothstep(.004,.0,abs(max(abs(abs(p.x)-.075)-.040,abs(p.y-1.315)-.045)))*step(0.,p.z); al *= 1.-.45*pk-.35*smoothstep(.004,.0,abs(p.x))*step(0.,p.z)*step(p.y,1.45); float e = abs(abs(p.x)-.112), kw = .0245; if(p.y < 1.175+.02*step(0.,p.z)){ vec2 a2 = vec2(p.z+.10,p.y-1.075), b2 = vec2(.185,.100); e = p.z > .085 || p.z < -.11 || abs(p.x) < .06 || abs(p.x) > .185 ? 1. : length(a2-b2*clamp(dot(a2,b2)/dot(b2,b2),0.,1.)); kw = .0125; } al *= 1.-.45*smoothstep(kw+.012,kw,e); float k = smoothstep(kw+pw,kw-pw,e); if(k > 0.){ al = mix(al, vec3(.028,.029,.031)*(1.+.8*smoothstep(kw*.76-pw,kw*.76+pw,e)), k); r = mix(r,.66,k); bp = mix(bp, kw > .02 ? vec3(0.,sin(p.y*1500.)*.08,0.) : vec3(0.), k); } }   // シャツ：肩の ひも・胸ポケット・前立て
+  if(m == 9){ al = uC[1]*(1.+n1.w*.16+cl*.04+cf.w*.16); r = .86; bp = fold*1.1+wk*.08+n2.xyz*.035; al *= 1.-.35*smoothstep(.005,.0,abs(p.y-.755))*step(.15,abs(p.x)); }   // ズボン
+  if(m == 1){ al = uC[2]*(1.+n1.w*.14); r = .62; bp = wk*.12+n2.xyz*.05; float zp = smoothstep(.005,.0,abs(abs(p.y-1.20)-.085)); al = mix(al, vec3(.02), zp*step(p.z,-.2)*.8); al = mix(al, vec3(.78,.79,.76), smoothstep(.006,.003,abs(p.y-1.335))*step(p.z,-.2)); }   // リュック：チャックと反射テープ
   if(m == 2){ al = vec3(.030,.030,.032); r = .5; bp *= .7; }
   if(m == 3){ al = vec3(.60,.60,.60); r = .22; f0 = .6; bp *= .1; }
-  if(m == 6){ al = vec3(.60,.355,.245)*(1.+n1.w*.12); r = .46; ss = vec3(.45,.18,.12); bp = n2.xyz*.05; if(p.y > 1.5 && p.z > .02){ float ex = abs(abs(p.x)-.030), ey = p.y-1.655; al = mix(al, vec3(.03,.02,.018), smoothstep(.013,.007,length(vec2(ex*.72,ey*1.6)))); al = mix(al, vec3(.05,.03,.022), smoothstep(.004,.001,abs(ey-.022-ex*ex*-8.))*step(ex,.020)); al = mix(al, vec3(.52,.18,.15), smoothstep(.008,.004,abs(p.y-1.587))*step(abs(p.x),.022)); } }   // 肌・目・まゆ・口
-  if(m == 7){ em = vec3(9.,9.3,8.6)*vM.y; al = vec3(.8); }
+  if(m == 6){ al = vec3(.62,.395,.290)*(1.+n1.w*.07); r = .47; ss = vec3(.42,.21,.16); bp = n2.xyz*.035; if(p.y > 1.52 && p.z > .02) face(p, al, r, co, bp, ss); if(abs(p.x) > .0715 && p.z < .010 && p.y > 1.606) al *= ear(p); }   // 肌
+  if(m == 6 && p.y > 1.5315 && p.y < 1.702){ float t = clamp((1.700-p.y)/.150,0.,1.), sd = abs(p.z-mix(.018,.056,t)); al *= 1.-.5*smoothstep(.0100,.0062,sd); float k = smoothstep(.0062+pw,.0062-pw,sd); if(k > 0.){ al = mix(al, vec3(.024,.025,.028)*(1.+.7*smoothstep(.0046-pw,.0046+pw,sd)), k); r = mix(r,.7,k); ss = mix(ss,vec3(.02),k); co *= 1.-k; bp = mix(bp,vec3(0.,sin(p.y*2600.)*.10,0.),k); } }   // あごひも
+  if(m == 2 && p.z > .138 && p.y > 1.71){ float q = length(vec2(p.x,p.y-1.744)), k = smoothstep(.0166+pw,.0166-pw,q); al = mix(vec3(.034)*(1.+1.6*smoothstep(.0035,.0,abs(q-.0205))-.8*smoothstep(.0014,.0,abs(q-.0176))), vec3(.8), k); em = vec3(11.,11.3,10.4)*k*(1.-.45*smoothstep(.55,1.,q/.0166)); r = .4; }   // ライトの レンズ：まるく きれいに 出るよう、形で なく 絵の 計算で かく
   if(m == 8){ al = vec3(.62,.50,.33)*(.75+.35*sin((p.y+p.z)*420.)); r = .9; }
   if(m == 10){ al = vec3(.115,.055,.026)*(1.+n1.w*.4); r = .48; bp = wk*.16+n2.xyz*.12; co = .25; al = mix(al, vec3(.35,.28,.18), smoothstep(.006,.002,abs(fract(p.y*28.)-.5)*.05)*step(.05,p.z)*step(abs(abs(p.x)-.11),.022)*.7); }   // くつ・ひも
-  if(m == 11){ al = uC[3]*(1.+n1.w*.08); r = .30; co = .9; cr = .12; bp = n1.xyz*.03; }
-  if(m == 12){ al = vec3(.020,.013,.010); r = .42; bp = vec3(sin(p.x*700.)*.25,0.,0.); }
+  if(m == 11){ al = uC[3]*(1.+n1.w*.08); r = .30; co = .9; cr = .12; bp = n1.xyz*.03; float w = pw, zf = max(p.z-.05,0.), d = min(abs(p.y-1.740+p.z*.02)-.0082, p.z < .090 ? p.y-(1.681+.15*p.z+.7*zf*zf)-.0072 : 1.), k = smoothstep(w,-w*.4,d); al *= 1.-.35*smoothstep(.006,0.,d)*(1.-k); al = mix(al, vec3(.030,.030,.032)*(1.+.25*sin(p.y*2600.)), k); r = mix(r,.62,k); co *= 1.-k; }   // ヘルメット：ライトの ベルト・ふちの ゴム
+  if(m == 12){ float st = sin((p.x*(p.x > .032 ? -1. : 1.)*1.2-p.y*.75+p.z*.3)*2300.+n2.w*5.); al = vec3(.026,.016,.011)*(1.+.45*st); r = .40; f0 = .045; bp = vec3(st*.20,st*-.10,0.)+n2.xyz*.05; ss = vec3(.015); }
   al = mix(al, vec3(.30,.03,.03), uDirt*smoothstep(-.1,.45,n1.w)*.7);
   float wet = smoothstep(.1,.5,texture(uNz,p*3.3).w); wet *= uDirt*.8+.15; r = mix(r,.26,wet*.6); co = max(co, wet*.6); al *= 1.-wet*.18;
-  N = normalize(N-(bp-dot(bp,N)*N)); o = vec4(fogged(lit(vW,G,N,G,al,r,f0,ss,.9,co,cr)+em,vW), length(uCam-vW)); }`;
+  N = normalize(N-(bp-dot(bp,N)*N)); o = vec4(fogged(lit(vW,G,N,G,al,r,f0,ss,vM.w,co,cr)+em,vW), length(uCam-vW)); }`;
 
 // ── 粒（ちり・泡・血・つば・白血球） ──
 SH.ptV = HEAD + `layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; uniform mat4 uVP; uniform float uPx; out vec4 vQ; out vec3 vW; out float vS;
@@ -338,7 +364,7 @@ void main(){
   vec3 dr = vec3(0.); if(uFx.z > .01){ dr = drop(vU*a,5.,uFx.z*.65)+drop(vU*a+3.7,11.,uFx.z*.55); u += dr.xy; }
   vec2 ca = (vU-.5)*r2*.0062*(1.+uFx.w); vec4 g = texture(uS,u); vec3 c = vec3(texture(uS,u-ca).r, g.g, texture(uS,u+ca).b); vec2 px = uRes.zw;
   vec3 bl = (texture(uS,u+vec2(px.x,0.)).rgb+texture(uS,u-vec2(px.x,0.)).rgb+texture(uS,u+vec2(0.,px.y)).rgb+texture(uS,u-vec2(0.,px.y)).rgb)*.25; c = max(c+(c-min(bl,c*3.+.2))*.32, 0.);
-  vec3 b1 = texture(uB1,u).rgb, b2 = texture(uB2,u).rgb; float dp = max(g.a,.05), coc = clamp(abs(1./uFoc-1./dp)*(dp<uFoc?1.5:2.6)-.12,0.,1.); coc = max(coc*.8, dr.z*.55); c = mix(c, b1, coc*.85);
+  vec4 bd = texture(uB1,u); vec3 b1 = bd.rgb, b2 = texture(uB2,u).rgb; float dp = max(g.a,.05), coc = clamp(abs(1./uFoc-1./dp)*(dp<uFoc?1.5:2.6)-.12,0.,1.); if(dp > uFoc) coc *= 1.-smoothstep(.02,.30,(min(dp,30.)-bd.a)/max(min(dp,30.)-uFoc,.5)); // 手前の 人の 色が 後ろの ぼけに にじまないように coc = max(coc*.8, dr.z*.55); c = mix(c, b1, coc*.85);
   float ex = clamp(uKey/max(texelFetch(uAd,ivec2(0),0).r,.004), .25, 9.); c *= ex; vec3 bb = (b1*.30+b2*.70)*ex; c = mix(c, bb, .085) + max(bb-.9,0.)*.10;
   c *= uTint; c *= 1.-smoothstep(.16,1.05,r2)*.86; c = mix(c, vec3(dot(c,vec3(.3,.6,.1)))*vec3(1.05,.28,.22), uFx.x*smoothstep(.05,.7,r2)); // 痛み
   c = tone(c); c = pow(c, vec3(1./2.2)); c = mix(c, c*c*(3.-2.*c), .22);
