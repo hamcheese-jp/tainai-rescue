@@ -2,8 +2,10 @@
 // ── 絵の材料をまとめる ──
 const DU = new Float32Array(16), DV = new Float32Array(16), WV = new Float32Array(16), WP = new Float32Array(16), WD = new Float32Array(48), SM = { near: 0.12, far: 130 };
 const ZW = new Float32Array(16), ZP = new Float32Array(16).map((v, i) => i % 4 ? 0 : 1), PTC = () => new Float32Array(8);
+// 4つの 数を 1つずつ 入れる。入れ物より 多い 分は 捨てられる だけなので、数が 合わなくても 絵は 止まらない（.set だと まちがいに なって、画面が 止まる）
+const P4 = (A, i, p, w) => { i *= 4; A[i] = p[0]; A[i + 1] = p[1]; A[i + 2] = p[2]; A[i + 3] = w; };
 // つなぎ目：動きを 止める・色を なじませる。L は [まん中, 向き, 太さ, 強さ, 色]
-function portU(L) { const c = PTC(), n = PTC(), q = new Float32Array(6), m = new Float32Array(6); L.slice(0, 2).forEach((k, i) => { c.set([...k[0], k[2]], i * 4); n.set([...k[1], k[3]], i * 4); q.set(k[4], i * 3); m.set(k[5], i * 3); }); return { uPt: c, uPn: n, uPc: q, uPe: m }; }
+function portU(L) { const c = PTC(), n = PTC(), q = new Float32Array(6), m = new Float32Array(6); L.slice(0, 2).forEach((k, i) => { P4(c, i, k[0], k[2]); P4(n, i, k[1], k[3]); q.set(k[4], i * 3); m.set(k[5], i * 3); }); return { uPt: c, uPn: n, uPc: q, uPe: m }; }
 // 1つの 場所の 絵の 材料（その場所の 座標での カメラと ライト e）
 function zoneU(z, e) {
   const L = z.look, o = z.out, big = z.lamp || 1, fl = G.lamp ? 1 : 0;
@@ -44,7 +46,7 @@ function scene() {
   let cs = null; for (const k of Near.L) { const d = V.sub(G.cam, k.c), a = V.dot(d, k.n); if (a > 0.02 && a < 18 && V.dot(d, d) - a * a < (k.r + 1) ** 2) cs = k; }
   let VPm = VP, rm = [-1, -1, 1, 1]; if (cs) { rm = discRect(VP, cs.c, cs.n, cs.r, G.cam); if (V.dot(V.sub(G.cam, cs.c), cs.n) > 0.4) VPm = M.mul(clipP(P, planeV(view, V.mul(cs.n, -1), V.mad(cs.c, cs.n, 0.2))), view); }
   const u = zoneU(z, { VP: VPm, sm, cam: G.cam, lp, ld, cl0 });
-  G.df.forEach((d, i) => { DU.set(d ? [...d.c, d.r] : [0, 0, 0, 0], i * 4); DV.set(d ? [...d.v, 0] : [0, 0, 0, 0], i * 4); }); WV.fill(0); WP.fill(0); G.wv.forEach((w, i) => { WV.set(w ? [...w.d, w.p] : [0, 0, 0, 0], i * 4); WP.set(w ? [w.w, w.a, w.m || 0, 0] : [1, 0, 0, 0], i * 4); }); WD.fill(0); G.wounds.slice(-12).forEach((w, i) => WD.set([...w.p, w.a], i * 4));
+  DU.fill(0); DV.fill(0); WV.fill(0); WP.set(ZP); WD.fill(0); G.df.forEach((d, i) => { if (d) { P4(DU, i, d.c, d.r); P4(DV, i, d.v, 0); } }); G.wv.forEach((w, i) => { if (w) { P4(WV, i, w.d, w.p); P4(WP, i, [w.w, w.a, w.m || 0], 0); } }); G.wounds.forEach((w, i) => P4(WD, i, w.p, w.a));
   const liq = z.liq, ly = liqLevel(), hasL = ly > -1e8, rf = G.reflux != null, lv = rf ? null : Liq.lv; Object.assign(u, { uFog: [z.fog[0], z.fog[1], z.fog[2], z.fog[3] * (1 + 3 * (G.steam || 0)) * (sh ? 0.45 : 1)], uLiq: [ly, rf ? 0.07 : liq ? liq.d : 0, 0, hasL ? 1 : 0], uLiqC: rf ? [0.72, 0.60, 0.20] : u.uLiqC, uBre: [z.bre[0] * G.br * calmK(), z.bre[1], G.spasm, G.hb], uWv: WV, uWp: WP, uDC: DU, uDV: DV, uUp: G.Up, uLqU: lqU(), uLqX: lv ? lv.X : [1, 0, 0], uLqZ: lv ? lv.Z : [0, 0, 1], uW: WD }, z.jaw ? { uJaw: [G.jaw, z.jaw[0], z.jaw[1], 1] } : null, portU(Near.L.map(k => [k.c, k.n, k.r, k.am, k.col, k.amb])));
   if (cs) { u.uFc = cs.w.z.fog; u.uFp = [...cs.n, -V.dot(cs.n, cs.c)]; }
   const things = [], put = putTo(things), C = Things.cache; fixtures(W, put, C, G.cam);

@@ -158,15 +158,18 @@ void main(){
   if(uKind == 12){ vec4 q = texture(uCe, p*.150+a.xyz*.012); float ne = smoothstep(.30,.50,q.w+c.w*.05); al = mix(al, vec3(.60,.055,.045), ne*.80*(.35+.65*near)); al = mix(al, vec3(.42,.03,.035), clamp(v1.r*1.3,0.,1.)*.7); bp -= q.xyz*.20*ne*near; } // 肺胞をつつむ毛細血管
   if(vM.y < -.01) { al = mix(al, vec3(.78,.60,.30), -vM.y*.6); }
 
-  // 傷：さした穴・血・まわりの赤み
-  for(int i=0;i<12;i++){ if(uW[i].w <= 0.) break; vec3 q = p-uW[i].xyz; float d = length(q); if(d > 7.) continue; float ag = uW[i].w, rz = .55+min(ag,6.)*.42;
-    al = mix(al, al*vec3(1.12,.34,.30), smoothstep(rz*2.1,rz*.4,d+b.w*.9)*.8);
-    float bl = .28+min(ag,5.)*.13; vec3 q2 = q; if(q2.y < 0.) q2.y /= 1.+min(ag,9.)*.75; q2.xz *= 1.+.45*smoothstep(0.,-2.,q.y); float bd = length(q2)+c.w*.16+b.w*.22;
-    float bm = smoothstep(bl+.07,bl-.05,bd); al = mix(al, vec3(.23,.008,.010), bm); rg = mix(rg,.22,bm); co = mix(co,1.5,bm); cr = mix(cr,.12,bm); ss = mix(ss, vec3(.12,.02,.02), bm);
-    if(uDry > .5){ vec3 gt = -uUp; gt -= G*dot(gt,G); float st = length(gt); if(st > .12){ gt /= st; vec3 sd = cross(G,gt); float al1 = dot(q,gt), s1 = dot(q,sd)+a.w*.5*smoothstep(0.,2.,al1), L = min(ag*.55,5.2)*st, wd = .10+.05*b.w+.07*smoothstep(L*.6,L,al1); // 重力の 向きに たれる すじ。先は しずくで 太い
-      float rv = smoothstep(wd+.05,wd-.04,abs(s1))*step(0.,al1)*smoothstep(L+.12,L-.06,al1+abs(s1)*.8); bm = max(bm,rv); al = mix(al, vec3(.23,.008,.010), rv); rg = mix(rg,.20,rv); co = mix(co,1.6,rv); cr = mix(cr,.10,rv); ss = mix(ss, vec3(.12,.02,.02), rv); cb += sd*clamp(s1/wd,-1.,1.)*rv*.55; } }
-    float cl = bm*smoothstep(14.,40.,ag); al = mix(al, vec3(.075,.006,.007), cl*.8); rg = mix(rg,.42,cl); co = mix(co,.7,cl); // かたまって 黒ずむ
-    float ho = smoothstep(.17,.07,d); al *= 1.-ho*.9; }
+  // 傷：さした穴・血の玉・重力で たれる 細い すじ・まわりの うすい 赤み。いくつ 重なっても 濃く なりすぎない（いちばん 強い 所だけ とる）。計算は 傷の 近くだけ
+  float wn0 = 9.; for(int i=0;i<12;i++){ if(uW[i].w <= 0.) break; wn0 = min(wn0, distance(p,uW[i].xyz)); }
+  if(wn0 < 5.){ float wr = 0., wd = 9., wo = 0., wh = 0., wt = 0., air = step(.5,uDry), lz = max(0.,log2(ds*.1)); vec3 wn = vec3(0.), gt = -uUp; gt -= G*dot(gt,G); float st = length(gt); gt /= max(st,.01); vec3 sd = cross(G,gt); bool run = uDry > .5 && st > .12; vec4 z1 = textureLod(uNz, p*.31, 0.), z2 = textureLod(uNz, p*1.3+.4, lz);
+    for(int i=0;i<12;i++){ float ag = uW[i].w; if(ag <= 0.) break; vec3 q = p-uW[i].xyz; float d = length(q); if(d > 5.) continue; float gr = 1.-exp(-ag*.6), h = fract(dot(uW[i].xyz,vec3(3.17,5.71,4.33)));
+      wr = max(wr, smoothstep(1.,.1,(d+z1.w*.8)/(.7+gr))); wh = max(wh, smoothstep(.11,.05,d)*(1.-.8*gr));
+      float r0 = (.09+.11*gr)*(.8+.5*h), e = d-r0+z2.w*.22*r0+z1.w*.05, t = 1.-smoothstep(0.,r0,d); vec3 n2 = q/r0;
+      if(run){ float x = dot(q,gt), L = min(ag*.4,3.4)*st*(.35+h), y = clamp(x,0.,L), s = dot(q,sd)+a.w*.55*smoothstep(0.,2.2,x)+z1.w*.10*smoothstep(0.,.7,x)+z2.w*.012, tp = smoothstep(L-.35,L,x)*min(L,1.), r = mix(.075,.036,smoothstep(0.,.8,x))+.040*tp+z1.x*.014+z2.x*.006, f = length(vec2(s,x-y))-r, k = clamp(.5+.5*(f-e)/.14,0.,1.);
+        e = mix(f,e,k)-.14*k*(1.-k); n2 = mix(sd*s/r+gt*(x-y)/r, n2, k); t = mix(.25+.6*tp, t, k); }
+      if(e < wd){ wd = e; wn = n2; wt = t; wo = smoothstep(14.,45.,ag); } }
+    float sf = mix(.06,.02,air), wb = smoothstep(sf,-sf,wd+(1.-air)*z2.w*.03)*mix(.72,1.,air); wn *= air; // 液の 中では 玉に ならず にじむ
+    al *= mix(vec3(1.), vec3(1.03,.60,.54), wr*.8); al = mix(al, mix(mix(vec3(.33,.014,.012),vec3(.19,.007,.008),wt), vec3(.085,.010,.009), wo), wb*(.86+.14*wt)); al *= 1.-wh*.85; // 古い 血は かたまって 黒ずむ
+    rg = mix(rg,.22+.2*wo,wb); co = mix(co,1.5-.9*wo,wb*air); cr = mix(cr,.11+.15*wo,wb*air); ss = mix(ss, vec3(.12,.02,.02), wb); bp *= 1.-wb*.8*air; cb = mix(cb, -wn*.5, wb*air); }
 
   if(uMuc.w > 0.){ vec3 pm = p-uMuc.xyz*uMuT; pm -= uMuc.xyz*dot(pm,uMuc.xyz)*.6; vec4 m1 = texture(uNz, pm*.050), m2 = texture(uNz, pm*.23+m1.xyz*.07); float mm = smoothstep(-.02,.40,m1.w+m2.w*.55)*uMuc.w*(1.-sk), sg = smoothstep(.10,.02,abs(m2.w+m1.w*.4-.10))*mm; // 膜の 厚い所と、糸を ひく すじ
     al = mix(al, al*.55+vec3(.40,.35,.26)*.55, mm*.34+sg*.10); cb = mix(cb, m1.xyz*.45+m2.xyz*.42, mm*.8); bp *= 1.-mm*.45; co = mix(co,1.7,mm); cr = mix(cr,.085,mm); }

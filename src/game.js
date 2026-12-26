@@ -52,9 +52,9 @@ const motes = [...Array(130)].map(() => ({ p: [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1
 // ── 場所の移動 ──
 Slice.soft = () => G.mode === 'play' && !G.busy && !G.starting ? Near.wt > 0.2 ? 13 : 4 : 0; // つなぎ目の 前で 待っているときは 急ぐ
 async function enter(id, how, title) {
-  G.busy = true; const w = await World.get(id), z = w.z; if (z.pre) z.pre(how); w.rdy = 0; await Near.prep(w, how);
+  G.busy = true; const w = World.hold = await World.get(id), z = w.z; if (z.pre) z.pre(how); w.rdy = 0; await Near.prep(w, how);
   let p, d; if (z.entry && z.entry[how]) { p = z.entry[how].p; d = z.entry[how].d; } else if (how === 'back' || (id === 'ear' && how === 'drum')) { const a = w.path.at(w.path.len - (id === 'esoph' ? 24 : z.gate && !z.gate.swallow ? 20 : z.kind > 9 ? 12 : 5)); p = a.p; d = V.mul(a.d, -1); } else { p = z.start; d = z.face; } d = V.norm(d);
-  const U = upOf(z), f = level(d, U, 0.75), u = V.norm(V.mad(U, f, -V.dot(U, f))); Near.clear(); settle(w, how, { p: [...p], v: V.mul(d, 2), f, u, body: [...f], upv: U, cam: V.mad(p, f, -3), camF: f, climb: null, wire: null, Up: U }, title); G.fly = p === z.start && z.fly || 0; G.fast = 1; Scope.go = 1; G.key0 = 0; R.adI = 0; if (G.mis) await Mission.enter(); G.busy = false;
+  const U = upOf(z), f = level(d, U, 0.75), u = V.norm(V.mad(U, f, -V.dot(U, f))); Near.clear(); settle(w, how, { p: [...p], v: V.mul(d, 2), f, u, body: [...f], upv: U, cam: V.mad(p, f, -3), camF: f, climb: null, wire: null, Up: U }, title); World.hold = null; G.fly = p === z.start && z.fly || 0; G.fast = 1; Scope.go = 1; G.key0 = 0; R.adI = 0; if (G.mis) await Mission.enter(); G.busy = false;
 }
 // 場所を 切りかえる（待たずに すむ所だけ）
 function settle(w, how, st, title) {
@@ -109,9 +109,11 @@ function stepShots(dt) {
 function hitWall(s) {
   if (s.med) { Snd.noise(0, 0.08, 'lowpass', 900, 300, 1, 0.3, 0.002); burst(3, s.p, 5, 3, 0.14, 0.7, { k: 2, g: -4 }); annoy(2.5); return; }
   const q = unwarp(s.p), n = wallN(s.p), tooth = G.teeth && nearTooth(s.p, 5); if (tooth || G.W.z.m(q[0], q[1], q[2], n)[2] > 0.85) { Snd.clink(); burst(5, s.p, 8, 8, 0.06, 0.6, { g: -20 }, n); annoy(5); return; }
-  const m = G.W.z.m(q[0], q[1], q[2], n); Snd.stab(); G.wounds.push({ p: q, a: 0.02, n }); if (G.wounds.length > 12) G.wounds.shift(); burst(2, V.mad(s.p, n, 0.15), 16, 7, 0.13, 1.5, { g: G.W.z.air ? -16 : -1, k: G.W.z.air ? 0.8 : 3 }, n); if (!G.W.z.air) burst(2, s.p, 8, 2, 0.35, 3, { g: 0, k: 3, a: 0.4 }, n);
+  const m = G.W.z.m(q[0], q[1], q[2], n); Snd.stab(); wound(q, n); burst(2, V.mad(s.p, n, 0.15), 16, 7, 0.13, 1.5, { g: G.W.z.air ? -16 : -1, k: G.W.z.air ? 0.8 : 3 }, n); if (!G.W.z.air) burst(2, s.p, 8, 2, 0.35, 3, { g: 0, k: 3, a: 0.4 }, n);
   G.shake = Math.max(G.shake, 0.35); G.spasm = Math.max(G.spasm, 0.45); annoy(m[2] > 0.6 ? 12 : 20); const d = V.dist(s.p, G.p); if (d < 7) G.v = V.mad(G.v, n, 5); UI.say(pick(['いたっ！', 'ん？ なにか チクッとした', 'いてて…', 'なんだ！？']), 1.6); if (!G.said1) { G.said1 = 1; UI.msg('攻撃すると 宿主が いらいらする。ためすぎると 暴れだす'); }
 }
+// 傷あと（針・焼きあと）は 12か所まで（shaders.js の uW と 同じ 数）。場所は かならず 3つの 数で おぼえる（unwarp は 4つ かえす。そのまま わたすと 12か所目で 絵が 止まる）
+function wound(q, n) { G.wounds.push({ p: [q[0], q[1], q[2]], a: 0.02, n }); if (G.wounds.length > 12) G.wounds.shift(); }
 function nearTooth(p, r) { let b = null, bd = r; for (const t of G.teeth) { const c = V.mad(t.low ? jawPt(t.p) : t.p, t.y, 4), d = V.dist(p, c); if (d < bd) { bd = d; b = t; } } return b; }
 // 体に わるい細菌：ただよいながら 逃げる。針で やっつけると 宿主が 楽になる
 function germStep(e, dt) { const d = V.sub(e.h.p, e.p), l = V.len(d); if (l < 4 || Math.random() < dt * 0.15) e.h = pick(G.W.pts); let w = V.mul(d, 2.4 / (l || 1)); const a = V.sub(e.p, G.p), m = V.len(a); if (m < 8) w = V.mad(w, a, 4.5 / m); const f = free(e.p); if (f < 1.6) w = V.mad(w, wallN(e.p), (1.6 - f) * 3); e.v = V.lerp(e.v, w, Math.min(1, dt * 2)); e.w = V.mul(e.v, 0.5); }

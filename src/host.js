@@ -107,7 +107,7 @@ const ENDS = {
   out: ['自力で 帰還', 'すきまから するりと 外へ。宿主は 気づいていない。'], sneeze: ['くしゃみで 帰還', '秒速 数十mの 風に のって、ティッシュの上に 着地した。'], finger: ['指に くっついて 帰還', 'つめの すきまに はさまって、外へ 出てきた。'], swab: ['綿棒と いっしょに 帰還', '白い けばに しがみついて、耳から 出てきた。'], gnash: ['「ペッ」と 帰還', '洗面台まで いっきに 飛ばされた。'], cough: ['せきで 帰還', '気管を かけのぼり、口から とびだした。'], gag: ['のどから 帰還', 'むせた いきおいで、口の 外へ。'], vomit: ['胃から 大ジャンプで 帰還', 'すっぱい においは、あと3日は とれない。'], exit: ['自然な 出口から 帰還', '口から およそ 9m の 長い旅。——気がつくと、水の中で うずに まわされていた。'], lost: ['救助された', ''],
 };
 async function finish(k) {
-  if (G.mode === 'end' || G.mis && Mission.finish(k)) return; G.mode = 'end'; G.busy = true; const lost = k === 'lost'; if (lost) { G.coin = Math.floor(G.coin / 2); } await UI.fade(1, k === 'exit' ? 1500 : 700); G.ev = null; G.eat = null; G.tool = null; G.gust = 0; G.reflux = null; Save.d.coin += G.coin; Save.d.dives++; if (!lost) Save.d.home++; Save.put(); UI.result(ENDS[k] || ENDS.out, lost ? `${G.why || '力つきた'}。集めたコインは 半分に なった。` : null);
+  if (G.mode === 'end' || G.mis && Mission.finish(k)) return; G.mode = 'end'; G.busy = true; const lost = k === 'lost'; if (lost) { G.coin = Math.floor(G.coin / 2); } await UI.fade(1, k === 'exit' ? 1500 : 700); G.ev = null; G.eat = null; G.tool = null; G.gust = 0; G.reflux = null; Save.d.coin += G.coin; Save.d.dives++; if (!lost) Save.d.home++; Save.put(); try { UI.result(ENDS[k] || ENDS.out, lost ? `${G.why || '力つきた'}。集めたコインは 半分に なった。` : null); } catch (e) { UI.trouble(e); }
 }
 async function dive(id, how, mis) { // 出発
   G.show = null; // はじめの 画面の しかけは ここで 切る

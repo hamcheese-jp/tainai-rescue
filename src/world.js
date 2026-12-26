@@ -240,32 +240,33 @@ const Photo = {
 // 任務で 中身が かわる 場所（肺炎で 液が たまった 肺胞 など）：もとの 場所に over を かさねる
 const zoneOf = id => { const d = G.mis && G.mis.d; return d && d.over && d.zone === id ? Object.assign(Object.create(Z[id]), d.over) : Z[id]; };
 const World = {
-  cache: new Map(), doing: {}, // doing：いま 作っている とちゅうの 場所（同じ場所を 何回も たのまない）
+  cache: new Map(), doing: {}, hold: null, // doing：いま 作っている とちゅうの 場所（同じ場所を 何回も たのまない）、hold：これから 入る 場所（用意の 間に 捨てない）
   async get(id) {
     const w = this.cache.get(id); if (w) { this.cache.delete(id); this.cache.set(id, w); return w; }
-    const j = this.job; if (j) { if (j.id === id) { j.bg = false; Slice.flush(); return j.p; } if (!Crew.ok) { j.abort = true; Slice.flush(); await j.p; } } return this.cache.get(id) || this.doing[id] || (this.doing[id] = this.build(id).finally(() => { delete this.doing[id]; }));
+    const j = this.job; if (j) { if (j.id === id) { j.bg = false; Slice.flush(); const r = await j.p; if (r) return r; } else if (!Crew.ok) { j.abort = true; Slice.flush(); await j.p; } } return this.cache.get(id) || this.doing[id] || (this.doing[id] = this.build(id).finally(() => { delete this.doing[id]; }));
   },
   // 遊んでいる間に 裏で 作っておく
   prefetch(id, ms = 5) { if (!id || !Z[id] || this.cache.has(id) || this.doing[id] || this.job || G.busy && !Near.L.length || G.starting) return; const j = this.job = { id, bg: true, ms }; j.p = this.build(id, j).catch(e => { if (e !== j) console.error(e); return null; }).finally(() => { if (this.job === j) this.job = null; }); },
   async build(id, job, pre) {
     const z = Z[id], ph = Photo.load(z), g = await (pre || Crew.shape(id)) || await shapeOf(z, job); if (this.cache.has(id)) return this.cache.get(id); const w = { id, z: zoneOf(id), F: g.F, path: new Path(z.path, 2), tris: g.m.i.length / 3, liqs: g.liqs };
     w.gl = await R.meshOf(g.m); w.strands = z.strands.map((s, i) => ({ s, cells: g.cells[i] })); w.pts = g.pts; // pts：宝・よごれを置くための、壁の点
-    await ph; this.cache.set(id, w); if (this.cache.size > (touch ? 4 : 6)) for (const [k, o] of this.cache) if (k !== id && !(G.W && G.W.id === k) && !Near.L.some(n => n.w === o)) { o.gl.free(); if (o.cel) for (const c of o.cel.L) { c.m.free(); c.ml.free(); } this.cache.delete(k); break; }
+    await Promise.race([ph, new Promise(r => setTimeout(r, 6000))]); /* 電波が 悪くて 写真が 来ない ときは、待たずに 始める（とどいたら 写真の 見た目に かわる） */ this.cache.set(id, w); if (this.cache.size > (touch ? 4 : 6)) for (const [k, o] of this.cache) if (k !== id && o !== this.hold && !(G.W && G.W.id === k) && !Near.L.some(n => n.w === o)) { o.gl.free(); if (o.cel) for (const c of o.cel.L) { c.m.free(); c.ml.free(); } this.cache.delete(k); break; }
     return w;
   },
 };
 // 裏かたの 計算係（別スレッド）。使えない所では null を返し、画面の側で 作る
 const Crew = {
-  ok: typeof Worker !== 'undefined' && typeof document !== 'undefined' && location.protocol !== 'file:' && !/[?&]crew=0/.test(location.search), free: [], n: 0, max: 2, wait: [],
+  ok: typeof Worker !== 'undefined' && typeof document !== 'undefined' && location.protocol !== 'file:' && !/[?&]crew=0/.test(location.search), free: [], n: 0, max: 2, wait: [], ng: 0,
+  open(run) { this.n++; let k = null; try { k = new Worker('src/worker.js?v=' + ((window.TAINAI || {}).build || 'dev') + (touch ? '&touch=1' : '')); } catch (e) { this.ok = false; } run(k); },
   ask(msg) {
     if (!this.ok) return Promise.resolve(null);
     return new Promise(res => {
       const run = k => {
-        if (!k || !this.ok) { res(null); return; } const end = r => { clearTimeout(tm); k.onmessage = k.onerror = null; const nx = this.wait.shift(); if (nx) nx(k); else this.free.push(k); res(r); };
+        if (!k || !this.ok) { res(null); return; } let left = msg.id ? 60 : 25; const end = r => { clearInterval(tm); k.onmessage = k.onerror = null; const nx = this.wait.shift(); if (nx) nx(k); else this.free.push(k); res(r); };
         k.onmessage = e => { const d = e.data; if (d.err) console.warn('worker', d.err); end(d.err ? null : d); };
-        const bad = () => { this.ok = false; k.terminate(); this.wait.splice(0).forEach(f => f(null)); clearTimeout(tm); res(null); }; k.onerror = e => { e.preventDefault && e.preventDefault(); bad(); }; const tm = setTimeout(bad, 60000); k.postMessage(msg);
+        const bad = () => { clearInterval(tm); k.onmessage = k.onerror = null; k.terminate(); this.n--; if (++this.ng > 2) { this.ok = false; this.wait.splice(0).forEach(f => f(null)); } else { const nx = this.wait.shift(); if (nx) this.open(nx); } res(null); }; k.onerror = e => { e.preventDefault && e.preventDefault(); bad(); }; const tm = setInterval(() => { if (!document.hidden && --left < 0) bad(); }, 1000); /* 画面が かくれている 間は 数えない（ほかの アプリを 見ている 間に あきらめない） */ k.postMessage(msg);
       };
-      if (this.free.length) run(this.free.pop()); else if (this.n < this.max) { this.n++; try { run(new Worker('src/worker.js?v=' + ((window.TAINAI || {}).build || 'dev') + (touch ? '&touch=1' : ''))); } catch (e) { this.ok = false; res(null); } } else this.wait[msg.id ? 'unshift' : 'push'](run); // 場所の 形を 先に（つなぎ目で 待たせない）
+      if (this.free.length) run(this.free.pop()); else if (this.n < this.max) this.open(run); else this.wait[msg.id ? 'unshift' : 'push'](run); // 場所の 形を 先に（つなぎ目で 待たせない）
     });
   },
   async shape(id) {

@@ -15,7 +15,7 @@ const Near = {
     const T = M.basis([0, 0, 0], X, Y, Zx), t = V.sub(a.c, M.dir(T, b.c)); T[12] = t[0]; T[13] = t[1]; T[14] = t[2]; return this.wrap(e, w, T, M.rinv(T));
   },
   wrap(e, w, T, Ti) { const a = G.W.z.ports[e.p], b = w.z.ports[e.q], m = z => V.lerp(z.look.a0, z.look.a1, 0.55); return { e, w, T, Ti, c: a.c, n: a.n, r: a.r, b, am: 0, d: 0, up: upOf(w.z), col: V.lerp(m(G.W.z), m(w.z), 0.5), amb: V.lerp(G.W.z.amb, w.z.amb, 0.5) }; },
-  async prep(w, how) { if (w.busy) return w.busy; if (w.rdy) return; w.busy = (async () => { await stock(w); if (G.mis) await Things.need(['ray', 'loop', 'spot', 'orb', ...(G.mis.d.need || [])]); await Cells.fill(w); w.rdy = 1; w.busy = null; })(); return w.busy; },
+  async prep(w, how) { if (w.busy) return w.busy; if (w.rdy) return; w.busy = (async () => { await stock(w); if (G.mis) await Things.need(['ray', 'loop', 'spot', 'orb', ...(G.mis.d.need || [])]); await Cells.fill(w); w.rdy = 1; })().finally(() => { w.busy = null; }); return w.busy; },
   step(dt) {
     for (const k of this.L) { k.d = V.dist(G.p, k.c); k.near = k.d < 20 + k.r; k.am = Math.min(1, k.am + dt * 1.5); } if (this.n++ % 8 || G.mode !== 'play' && G.mode !== 'title') return;
     const L = G.exits.filter(e => e.q).map(e => [V.dist(G.p, e.at), e]).sort((a, b) => a[0] - b[0]); let k = 0; const on = []; for (const [, e] of L.slice(0, 3).reverse()) { const w = World.cache.get(e.to); if (w) { World.cache.delete(e.to); World.cache.set(e.to, w); } } // 近い 場所ほど 取っておく
@@ -27,7 +27,7 @@ const Near = {
   // 面を こえたか
   gate(dt) {
     for (const e of G.exits) { if (!e.q) continue; const P = G.W.z.ports[e.p], d = V.sub(G.p, P.c), a = V.dot(d, P.n); if (a < 0.05 || a > 5 || V.dot(d, d) - a * a > (P.r + 1.5) ** 2) continue; const k = this.L.find(q => q.e.p === e.p); if (k && k.w.rdy) { cross(k); return true; }
-      G.p = V.mad(G.p, P.n, -a - 0.02); const vn = V.dot(G.v, P.n); if (vn > 0) G.v = V.mad(G.v, P.n, -vn); this.wt = (this.wt || 0) + dt; if (this.wt > 0.6 && G.t - (this.wm || -9) > 5) { this.wm = G.t; UI.msg('この先を 用意しています…'); } const w = World.cache.get(e.to); if (w) this.prep(w, e.in); else World.get(e.to); return false; } this.wt = 0; return false;
+      G.p = V.mad(G.p, P.n, -a - 0.02); const vn = V.dot(G.v, P.n); if (vn > 0) G.v = V.mad(G.v, P.n, -vn); this.wt = (this.wt || 0) + dt; if (this.wt > 0.6 && G.t - (this.wm || -9) > 5) { this.wm = G.t; UI.msg('この先を 用意しています…'); } const w = World.cache.get(e.to); if (w) this.prep(w, e.in); else World.get(e.to).catch(() => 0); return false; } this.wt = 0; return false;
   },
 };
 function cross(k) {
