@@ -14,7 +14,7 @@ Z.ear = (() => {
     outAt: 6.6, name: '外耳道', en: 'External auditory canal', where: '耳のあな', kind: 1, ups: { stand: [0, 1, 0], lie: [1, 0, 0], left: [0, 0, 1] }, h: 0.2, min: [-10, -10, -10], max: [10.4, 10, 31], ao: 1, drum: [[...c, 0], [...n, 0]], hole, n,
     f(x, y, z) {
       let e = -(z + 1.6 + 0.05 * (x * x + y * y)) * 0.78; e = S.smin(e, S.ell(x, y, z, 7.6, -0.5, -4.6, 2.8, 4.6, 3.2), 1.6);
-      let f = S.smax(S.tube(x, y * 0.9, z, T, 3), e, 3); f += 0.22 * nz1(x, y, z, 0.32) + 0.07 * nz1(x, y, z + 40, 1.1);
+      let f = S.smax(S.tube(x, y * 0.9, z, T, 3), e, 3); f += 0.08 * nz1(x, y, z, 0.32) + 0.02 * nz1(x, y, z + 40, 1.1);
       f = S.smin(f, drum(x, y, z), 0.5); return S.smax(f, -S.cone(x, y, z, h0, h1), 0.06);
     },
     m(x, y, z) { const d = drum(x, y, z); return [1 - 0.75 * sstep(12, 21, z), sstep(0.55, 0.12, d) * (z > 18 ? 1 : 0), 0]; },
@@ -43,7 +43,7 @@ Z.midear = (() => {
   const cav = (x, y, z) => {
     let f = -S.ell(x, y, z, 0, 0, 3.2, 6.8, 7.4, 4.0); f = S.smax(f, -S.ell(x, y, z, -0.6, 7.6, 3, 5, 4, 3.3), 2); f = S.smax(f, -S.sph(x, y, z, -6.2, 7.2, 4.4, 2.5), 1.4); f = Math.min(f, z + 0.1 + 0.25 * Math.cos(Math.hypot(x, y) * 0.6));
     f = S.smin(f, S.ell(x, y, z, 0.3, -1.2, 8.0, 4.0, 3.5, 2.9), 1.2); f = S.smax(f, -S.sph(x, y, z, -4.3, -3.4, 6.6, 1.2), 0.5); f = S.smax(f, S.tube(x, y, z, E, 1.5), 1.6);
-    f += 0.2 * nz1(x, y, z, 0.4) + (y > 5 ? 0.3 * sstep(5, 9, y) * nz1(x, y, z, 1.0) : 0); return f;
+    f += 0.08 * nz1(x, y, z, 0.4) + (y > 5 ? 0.12 * sstep(5, 9, y) * nz1(x, y, z, 1.0) : 0); return f;
   };
   return {
     name: '中耳', en: 'Tympanic cavity', where: '鼓膜のうら', kind: 2, ups: { stand: [0, 1, 0], lie: [1, 0, 0], left: [0, 0, 1] }, h: 0.2, min: [-10, -17, -2], max: [27, 13, 13.6], ao: 0.7,
@@ -64,17 +64,17 @@ Z.midear = (() => {
 // 3. 鼻腔 ───────────────
 Z.nose = (() => {
   const VS = [[0, -6, 0, 5.2], [0, 1, 0.6, 4.7], [0.5, 8, 4, 4.3], [1.4, 12, 11, 3.9], [1.8, 13, 17, 4.2]], VL = [[-14, -6, 0, 5.2], [-14, 1, 0.6, 4.7], [-14.5, 9, 4, 4.0]];
-  const turb = (x, y, z) => { const w = 0.8 * nz1(x, y, z, 0.13); let a = S.cone(x + w, y * 0.86 + w, z, [6.6, 8.6, 18, 2.9], [6.4, 8.0, 63, 3.6]); a = S.smin(a, S.cone(x, y, z, [9.6, 14.5, 18, 1.8], [9.6, 14, 63, 2]), 3); let b = S.cone(x - w * 0.7, y, z + w, [5.6, 21.5, 28, 2.1], [5.2, 19.8, 62, 2.6]); b = S.smin(b, S.cone(x, y, z, [6.6, 26, 28, 1.5], [6.6, 25, 62, 1.7]), 2.5); const c = S.cone(x, y, z, [3.8, 32, 42, 1.3], [3.6, 30, 60, 1.6]); return Math.min(a, b, c); };
+  const turb = (x, y, z) => { const w = 0.45 * nz1(x, y, z, 0.09); let a = S.cone(x + w, y * 0.86 + w, z, [7.4, 8.6, 18, 2.6], [7.2, 8.0, 63, 3.2]); a = S.smin(a, S.cone(x, y, z, [10.4, 14.5, 18, 1.8], [10.4, 14, 63, 2]), 3); let b = S.cone(x - w * 0.7, y, z + w, [6.3, 21.5, 28, 1.8], [5.9, 19.8, 62, 2.2]); b = S.smin(b, S.cone(x, y, z, [7.4, 26, 28, 1.4], [7.4, 25, 62, 1.6]), 2.5); const c = S.cone(x, y, z, [4.3, 32, 42, 1.2], [4.1, 30, 60, 1.4]); return Math.min(a, b, c); };
   return {
     name: '鼻腔', en: 'Nasal cavity', where: '鼻のあな', kind: 3, h: 0.55, min: [-26, -17, -14], max: [13, 44, 80], ao: 1.4,
     f(x, y, z) {
-      const hx = 6.8 - 0.13 * Math.max(0, y - 13), sep = 0.9 * nz1(3, y, z, 0.06) + 0.5; let f = -S.box(x - sep, y, z, 3.1, 21.5, 43, hx, 18.5, 30, 4.5); f = S.smin(f, turb(x, y, z), 1.2);
+      const hx = 7.4 - 0.13 * Math.max(0, y - 13), sep = 0.7 * nz1(3, y, z, 0.045) + 0.5; let f = -S.box(x - sep, y, z, 3.1, 21.5, 43, hx, 18.5, 30, 4.5); f = S.smin(f, turb(x, y, z), 1.2);
       f = S.smax(f, S.tube(x * 1.12, y, z * 0.86, VS, 3), 3); f = S.smax(f, S.tube(x * 1.12 + 1.6, y, z * 0.86, VL, 3), 1); f = S.smax(f, S.tube(x, y, z, [[2.5, 14, 66, 7.5], [2.5, 12, 84, 8]]), 3);
       let e = -(y + 2.2 - 0.010 * (x + 7) * (x + 7) + 0.02 * z * z * (z < 0 ? 0.5 : 0)) * 0.92; e = S.smin(e, S.ell(x, y, z, -7, -13, 17, 22, 10, 8.5), 3); f = S.smax(f, e, 2.6);
-      return f + 0.35 * nz1(x, y, z, 0.16) + 0.12 * nz1(x, y, z, 0.55);
+      return f + 0.12 * nz1(x, y, z, 0.16) + 0.04 * nz1(x, y, z, 0.55);
     },
     m(x, y, z) { const s = z < 16 ? sstep(9.5, 4.5, y) : 0; return [s, 0, x < 0.4 && y > 10 && z < 30 && z > 10 ? 0.22 : 0]; },
-    path: [[0, -13, -3], [0, -4, 0], [0.2, 3, 1.6], [0.8, 9.5, 6], [1.2, 13, 14], [0.4, 13.5, 24], [0.2, 14, 44], [1.6, 14, 64], [2.5, 12, 79]], start: [0, -9.5, -1.6], face: [0, 1, 0.1], fly: 1,
+    path: [[0, -13, -3], [0, -4, 0], [0.2, 3, 1.6], [0.8, 9.5, 6], [1.2, 13, 14], [0.4, 13.5, 24], [0.2, 14, 44], [1.6, 14, 64], [2.5, 12, 79]], start: [0, -9.5, -1.6], face: [0, 1, 0.1], fly: 1.7,
     photo: 'nose', look: { a0: [0.42, 0.095, 0.080], a1: [0.70, 0.29, 0.235], a2: [0.60, 0.22, 0.24], skin: [0.62, 0.385, 0.27], b: [0.16, 0.20, 0.14, 0.05], f: [0.045, 0.20, 1.3, 0.42], vs: [0.85, 0.75, 0.062, 0], wet: [0.26, 1.15, 0.12, 0.3] },
     out: { p: [0, -2, 0], a: [0, 1, 0], c: [2.5, 2.4, 2.25], l: 7 }, muc: [0, 0, 1, 0.75], mucV: 0.10, amb: [0.040, 0.014, 0.011], fog: [0.9, 0.7, 0.6, 0.006], bre: [0.05, 0.05], air: true, wind: 5,
     strands: [{ type: 0, dens: 0.42, len: [3.5, 8], r: 0.045, bend: 0.38, c0: [0.012, 0.009, 0.008], c1: [0.05, 0.03, 0.02], tilt: [0, -1.0, 0], ok: (x, y, z) => x > -7 && y > -1.6 && y < 7.5 && z < 12 }, { type: 0, dens: 0.30, len: [3, 6], r: 0.045, bend: 0.4, c0: [0.012, 0.009, 0.008], c1: [0.05, 0.03, 0.02], tilt: [0, -1.0, 0], ok: (x, y, z) => x < -8 && y > -1.6 && y < 5 && z < 10 }],
@@ -91,7 +91,7 @@ const ARCH = (A, C, y, r, up = 0) => { const o = []; for (let i = 0; i <= 14; i+
 Z.mouth = (() => {
   const U = ARCH(25, 44, 13.5, 4.2), L = ARCH(23.4, 42, -15, 4.0, 5.5);
   const roof = (x, z) => { const e = z < 52 ? Math.hypot(x / 25, (z - 52) / 44) : Math.abs(x) / 25; let r = e < 1 ? 12 + 7 * (1 - e * e) : 16; r = lerp(r, 5.5 - 0.018 * x * x, sstep(50, 66, z)); if (z < 34 && z > 10 && e < 0.85) r -= 0.55 * Math.max(0, Math.sin(z * 1.25 + Math.abs(x) * 0.42)) * sstep(34, 24, z) * sstep(0.5, 2, Math.abs(x)); return r; };
-  const tongue = (x, y, z) => S.ell(x, y + (1.3 * Math.exp(-x * x / 5) + 0.5 * nz1(x, 0, z, 0.12)), z, 0, -15, 43, 18.4, 13.6, 34);
+  const tongue = (x, y, z) => S.ell(x, y + (1.3 * Math.exp(-x * x / 5) + 0.25 * nz1(x, 0, z, 0.10)), z, 0, -15, 43, 18.4, 13.6, 34);
   return {
     name: '口腔', en: 'Oral cavity', where: '口', kind: 4, h: 0.72, min: [-34, -27, -15], max: [34, 23, 89], ao: 2,
     f(x, y, z) {
@@ -99,10 +99,10 @@ Z.mouth = (() => {
       f = S.smax(f, S.tube(x * 0.94, y, z, [[0, -1, 60, 12], [0, -3, 92, 12.5]]), 4);
       const ax = Math.abs(x); f = S.smin(f, S.cone(ax, y, z, [10, 9, 61, 2.6], [16, -9, 60, 2.8]), 2); f = S.smin(f, S.ell(ax, y, z, 15.5, -3, 70, 4.2, 7.5, 5), 1.5); f = S.smin(f, Math.min(S.cone(x, y, z, [0, 7, 65, 3.6], [0, -1, 67, 2.6]), S.cone(x, y, z, [0, -1, 67, 2.6], [0, -5.5, 67.4, 1.7])), 1.6);
       const el = (1 - Math.hypot(x / 22, (y + 1) / 11)) * 9; f = S.smax(f, Math.min(el, 12 - z), 2); const q = (Math.hypot(x / 25, (y + 1) / 15) - 1) * 14.5, up = y > -1 ? 4.2 : 5; f = S.smax(f, -(z + 4.6 - 0.006 * x * x), 2); f = S.smin(f, Math.hypot(q, (z + 1.8) * 0.85) - up, 1.4);
-      return f + 0.25 * nz1(x, y, z, 0.2);
+      return f + 0.10 * nz1(x, y, z, 0.2);
     },
     m(x, y, z, n) { const q = Math.hypot(x / 25, (y + 1) / 15), t = tongue(x, y, z); return [z < 1 ? sstep(1.16, 1.34, q) : 0, t < 0.7 ? sstep(-0.1, 0.45, n[1]) * sstep(74, 62, z) : 0, y > 8 && z < 52 && z > 5 ? 0.28 : 0]; },
-    U, L, path: [[0, -1, -12], [0, -1, 0], [0, 2, 16], [0, 4.5, 34], [0, 3, 52], [5, -1, 66], [2, -3, 87]], start: [0, -1.5, -9.5], face: [0, 0, 1], fly: 1.15, jaw: [14, 80],
+    U, L, path: [[0, -1, -12], [0, -1, 0], [0, 2, 16], [0, 4.5, 34], [0, 3, 52], [5, -1, 66], [2, -3, 87]], start: [0, -1.5, -9.5], face: [0, 0, 1], fly: 1.9, jaw: [14, 80],
     photo: 'mouth', look: { a0: [0.44, 0.11, 0.095], a1: [0.70, 0.31, 0.26], a2: [0.72, 0.40, 0.33], skin: [0.62, 0.385, 0.27], b: [0.14, 0.17, 0.15, 0.10], f: [0.035, 0.17, 1.15, 0.36], vs: [0.6, 0.75, 0.048, 0], wet: [0.27, 1.2, 0.12, 0.3] },
     out: { p: [0, -1, -2], a: [0, 0, 1], c: [2.5, 2.4, 2.25], l: 14 }, muc: [0, 0, 1, 0.40], mucV: 0.06, amb: [0.042, 0.018, 0.014], fog: [0.9, 0.75, 0.68, 0.0045], bre: [0.05, 0.05], air: true, wind: 3, liq: { y: -15.2, d: 0.03, c: [0.78, 0.72, 0.66], w: 0.05, q: [0, 38, 40] },
     strands: [{ type: 2, dens: 3.2, len: [0.45, 0.95], r: 0.17, bend: 0.22, c0: [0.60, 0.22, 0.20], c1: [0.80, 0.60, 0.53], tilt: [0, 0, 0.5], ok: (x, y, z, n) => z > 10 && z < 62 && n[1] > 0.35 && tongue(x, y, z) < 0.6 }],
@@ -118,7 +118,7 @@ Z.mouth = (() => {
 Z.throat = (() => {
   const A = [[0, 60, 1, 10], [0, 48, 2, 11.5], [0, 30, 4, 11], [0, 12, 4, 13], [0, -8, 4, 12.5], [0, -24, 4, 10], [0, -32, 5, 7]];
   const epi = (x, y, z) => { const t = clamp((y + 17) / 21, 0, 1), w = 5 + 4.6 * Math.sin(t * 2.7), zc = -10.5 + 4.6 * t + 1.6 * t * t - 0.045 * x * x; const a = Math.max(Math.abs(z - zc) * 0.86 - 0.75, 0), b = Math.max(Math.abs(x) - w, 0), c = Math.max(y - 3.4 + 0.03 * x * x, -17 - y, 0); return Math.hypot(a, b, c) - 0.45; };
-  const cord = (x, y, z) => { const g = 0.25 + 2.7 * sstep(-14, -3.5, z), ax = Math.abs(x); return Math.hypot(Math.max(g - ax, 0), Math.max(Math.abs(y + 35) - 0.35 - 0.22 * Math.max(ax - g, 0), 0)) - 0.35; };
+  const cord = (x, y, z) => { const g = 0.25 + 2.7 * sstep(-14, -3.5, z), ax = Math.abs(x); return Math.hypot(Math.max(g - ax, 0), Math.max(Math.abs(y + 35) - 0.35 - 0.22 * Math.max(ax - g, 0), 0), Math.max(z + 0.6, 0)) - 0.35; }; // 声帯は 気管の がわだけ（うしろの 食道の 入口には ない）
   return {
     name: 'のど', en: 'Pharynx / Larynx', where: '咽頭と喉頭', kind: 5, h: 0.62, min: [-17, -66, -34], max: [17, 73, 20], ao: 1.8,
     f(x, y, z) {
@@ -126,11 +126,11 @@ Z.throat = (() => {
       f = S.smin(f, S.tube(x * 0.8, y, z, [[0, 31, -36, 3.8], [0, 29, -16, 3.6], [0, 23, -8, 2.8]], 1) * -1, 2); f = S.smin(f, S.cone(x, y, z, [0, 24, -8, 2.7], [0, 13, -7, 1.7]), 1.5); // 軟口蓋と口蓋垂
       f = S.smin(f, S.ell(x, y, z, 0, -4, -20, 15, 11, 11.5), 3); // 舌の根もと
       f = S.smax(f, S.tube(x, y, z, [[0, -12, -4, 7.5], [0, -27, -7, 6.4], [0, -33, -8, 6], [0, -40, -9, 7], [0, -70, -10, 8]], 2), 2); f = S.smax(f, S.tube(x, y, z, [[0, -30, 6, 5], [0, -42, 10, 3.6], [0, -52, 11, 4], [0, -70, 11, 5]], 2), 1.2);
-      f = S.smax(f, -S.ell(ax, y, z, 8.6, -25, 1, 3, 7, 4), 1.5); f = S.smin(f, S.sph(ax, y, z, 3.4, -23.5, 2.6, 2.1), 1.6); f = S.smin(f, epi(x, y, z), 0.9); f = S.smin(f, cord(x, y, z), 0.6);
+      f = S.smax(f, -S.ell(ax, y, z, 8.6, -25, 1, 3, 7, 4), 1.5); f = S.smin(f, S.cone(ax, y, z, [3.2, -23.8, 2.4, 1.9], [3.4, -33, 0.6, 3.2]), 1.6); f = S.smin(f, S.cone(ax, y, z, [0, -27.5, 2.0, 1.7], [3.2, -26.6, 2.2, 1.7]), 1.2); /* 披裂軟骨の 2つの 山と、その 間の 谷。うしろの かべに つながっている */ f = S.smin(f, epi(x, y, z), 0.9); f = S.smin(f, cord(x, y, z), 0.6);
       f = S.smax(f, -S.cone(ax, y, z, [9, 48, 1, 2.2], [12.4, 48.8, 0.8, 1.3]), 1); f = S.smin(f, S.cone(ax, y, z, [9.2, 52, 4, 2.0], [9, 45, 6, 1.8]), 2);
-      return f + 0.35 * nz1(x, y, z, 0.18) + (z > 6 && y > -20 ? 0.35 * Math.max(0, nz1(x, y, z, 0.42)) * -1.6 : 0);
+      return f + 0.12 * nz1(x, y, z, 0.18) + (z > 6 && y > -20 ? 0.15 * Math.max(0, nz1(x, y, z, 0.42)) * -1.6 : 0);
     },
-    m(x, y, z) { return [0, 0, cord(x, y, z) < 0.4 ? 0.95 : epi(x, y, z) < 0.5 ? 0.35 : 0]; },
+    m(x, y, z) { const g = 0.25 + 2.7 * sstep(-14, -3.5, z), c = sstep(1.0, 0.1, cord(x, y, z)); return [0, 0, Math.max(c * lerp(0.95, 0.25, sstep(1.6, 4.4, Math.abs(x) - g)), 0.35 * sstep(1.2, 0.2, epi(x, y, z)))]; }, // 声帯が 白いのは ふちの ところ
     path: [[0, 52, -26], [0, 48, 1], [0, 30, 6], [0, 12, 4], [0, -8, 5], [0, -24, 5], [0, -40, 9.5], [0, -64, 11]], start: [0, 13, -27], face: [0, -0.1, 1],
     entry: { nose: { p: [0, 50, -26], d: [0, -0.1, 1] }, mouth: { p: [0, 13, -27], d: [0, -0.1, 1] }, eust: { p: [8.2, 48, 1], d: [-1, -0.2, 0.1] }, trachea: { p: [0, -46, -9], d: [0, 1, 0] }, esoph: { p: [0, -46, 10.4], d: [0, 1, 0] } },
     photo: 'throat', look: { a0: [0.42, 0.085, 0.070], a1: [0.70, 0.27, 0.215], a2: [0.72, 0.36, 0.28], skin: [0.6, 0.36, 0.25], b: [0.16, 0.19, 0.13, 0.12], f: [0.036, 0.17, 1.1, 0.22], vs: [1.0, 0.8, 0.045, 0], wet: [0.25, 1.25, 0.11, 0.3] },
@@ -150,7 +150,7 @@ Z.trachea = (() => {
   const ring = (x, y, z) => { if (y > -78) return y < 7 ? Math.exp(-(((((y % 4.7) + 4.7) % 4.7) - 2.35) ** 2) / 1.7) * sstep(5.2, 2.2, z) : 0; const s = Math.hypot(x, y + 76, z) + 1.2 * nz1(x, y, z, 0.2); return Math.exp(-((((s % 4.1) - 2.05) ** 2)) / 1.3) * 0.75 * sstep(-0.35, 0.1, nz1(x, y, z, 0.13)); };
   return {
     name: '気管', en: 'Trachea / Bronchi', where: '気管と気管支', kind: 6, h: 0.8, min: [-64, -164, -15], max: [52, 9, 15.4], ao: 1.6,
-    f(x, y, z) { let f = -1e9; for (const g of G) { const d = S.tube(x, y, z, g, 2); f = f < -1e8 ? d : S.smax(f, d, 1.6); } if (y > -80) f = S.smin(f, 6.2 + 0.25 * nz1(x, y, z, 0.1) - z, 3); return f - 0.62 * ring(x, y, z) + 0.2 * nz1(x, y, z, 0.2); },
+    f(x, y, z) { let f = -1e9; for (const g of G) { const d = S.tube(x, y, z, g, 2); f = f < -1e8 ? d : S.smax(f, d, 1.6); } if (y > -80) f = S.smin(f, 6.2 + 0.12 * nz1(x, y, z, 0.1) - z, 3); return f - 0.62 * ring(x, y, z) + 0.06 * nz1(x, y, z, 0.2); },
     m: (x, y, z) => [0, 0, 0.62 * ring(x, y, z)],
     path: [[0, 6, 0], [0, -40, -0.5], [0, -74, -0.5], [12, -98, 0], [22, -118, 1], [26, -138, -3], [25, -154, -7]], start: [0, 0, 0], face: [0, -1, 0.02],
     photo: 'trachea', look: { a0: [0.50, 0.135, 0.105], a1: [0.76, 0.37, 0.29], a2: [0.76, 0.46, 0.36], skin: [0.6, 0.36, 0.25], b: [0.10, 0.12, 0.10, 0.03], f: [0.05, 0.26, 1.5, 0.5], vs: [0.85, 1.15, 0.062, 0], wet: [0.24, 1.2, 0.10, 0.25] },
@@ -168,7 +168,7 @@ Z.esoph = (() => {
   const T = [[0, 4, 0, 5], [0, -6, 0, 6.5], [1, -40, 1, 7.4], [-1, -80, -1, 7.6], [0, -124, 1, 7.2], [2, -140, 1, 4], [3, -150, 1, 5.5], [4, -160, 1, 8]], P = new Path(T, 5), o = {};
   return {
     name: '食道', en: 'Esophagus', where: '食道', kind: 7, h: 0.5, min: [-11, -160, -11], max: [13, 6, 11], ao: 1.4,
-    f(x, y, z) { P.near(x, y, z, o); const th = Math.atan2(z - o.cz, x - o.cx) + 0.25 * nz1(0, y, 3, 0.05), k = 0.5 + 0.5 * Math.cos(th * 6 + 0.9 * nz1(1, y, 7, 0.045)), k2 = 0.5 + 0.5 * Math.cos(th * 11 + 2); return o.r - o.d - (1.5 * k * k + 0.4 * k2) * clamp(o.r / 7, 0.3, 1) + 0.25 * nz1(x, y, z, 0.17) - 0.9 * Math.exp(-(((y + 44) / 6) ** 2)) * sstep(0, -6, x); },
+    f(x, y, z) { P.near(x, y, z, o); const th = Math.atan2(z - o.cz, x - o.cx) + 0.25 * nz1(0, y, 3, 0.05), k = 0.5 + 0.5 * Math.cos(th * 6 + 0.9 * nz1(1, y, 7, 0.045)), k2 = 0.5 + 0.5 * Math.cos(th * 11 + 2); return o.r - o.d - (0.6 * k * k + 0.10 * k2) * clamp(o.r / 7, 0.3, 1) + 0.08 * nz1(x, y, z, 0.17) - 0.9 * Math.exp(-(((y + 44) / 6) ** 2)) * sstep(0, -6, x); },
     m(x, y, z) { const e = y + 141 + 2.6 * Math.sin(Math.atan2(z, x) * 5) + 2 * nz1(x, y, z, 0.2); return [0, sstep(1.2, -1.2, e), sstep(-1.2, 1.2, e) * 0.16]; },
     path: [[0, 4, 0], [0, -6, 0], [1, -40, 1], [-1, -80, -1], [0, -124, 1], [2, -140, 1], [3, -150, 1], [4, -158, 1]], start: [0, -2, 0], face: [0, -1, 0.02],
     photo: 'esoph', look: { a0: [0.56, 0.22, 0.175], a1: [0.76, 0.42, 0.345], a2: [0.76, 0.47, 0.38], skin: [0.6, 0.36, 0.25], b: [0.10, 0.12, 0.08, 0.02], f: [0.045, 0.21, 1.3, 0.5], vs: [0.75, 0.9, 0.05, 0], wet: [0.22, 1.4, 0.10, 0.25] },
@@ -188,9 +188,9 @@ Z.stomach = (() => {
   return {
     name: '胃', en: 'Stomach', where: '胃の中', kind: 8, big: 2, h: 1.12, min: [-80, -94, -30], max: [49, 52, 31], ao: 4,
     f(x, y, z) {
-      P.near(x, y, z, o); const ny = y - o.cy, nx = x - o.cx, th = Math.atan2(z - o.cz, Math.hypot(nx, ny) * Math.sign(nx + 0.001 + (o.i > 18 ? -ny : 0))), k = nz1(x, y, z, 0.035), rg = 0.5 + 0.5 * Math.cos(th * o.r / 9.5 * TAU * 0.92 + k * 9 + o.s * 0.02);
-      const am = 4.4 * sstep(5, 15, o.r) * sstep(-20, 14, -y + 14) * (0.55 + 0.45 * sstep(-0.3, 0.3, nz1(x, y, z + 50, 0.05)));
-      let f = o.r - o.d; f = S.smax(f, -S.ell(x, y, z, 22, 27, 0, 25, 21, 23), 8); f = S.smax(f, S.tube(x, y, z, C, 3), 4); return (f - am * Math.pow(rg, 1.6)) * 0.86 + 0.5 * nz1(x, y, z, 0.11) + 0.9 * k;
+      P.near(x, y, z, o); const ny = y - o.cy, nx = x - o.cx, th = Math.atan2(z - o.cz, Math.hypot(nx, ny) * Math.sign(nx + 0.001 + (o.i > 18 ? -ny : 0))), k = nz1(x, y, z, 0.03), rg = 0.5 + 0.5 * Math.cos(th * o.r / 9.5 * TAU * 0.92 + k * 5 + o.s * 0.012);
+      const am = 2.3 * sstep(8, 18, o.r) * sstep(30, 6, y) * sstep(-66, -44, y) * sstep(2.5, 1.0, Math.abs(th)) * (0.7 + 0.3 * sstep(-0.3, 0.3, nz1(x, y, z + 50, 0.05))); // 大弯の ひだ
+      let f = o.r - o.d; f = S.smax(f, -S.ell(x, y, z, 22, 27, 0, 25, 21, 23), 8); f = S.smax(f, S.tube(x, y, z, C, 3), 4); return (f - am * Math.pow(rg, 1.6)) * 0.86 + 0.12 * nz1(x, y, z, 0.11) + 0.5 * k;
     },
     m: (x, y, z) => [0, 0, y > 33 ? 0.1 : 0],
     ups: { stand: [0, 1, 0], lie: [0, 0, 1], left: [-1, 0, 0] }, path: [[-6, 46, 0], [2, 30, 0], [12, 12, 0], [19, -10, 0], [20, -28, 0], [10, -56, 3], [-12, -72, 5], [-36, -67, 5], [-50, -60, 5], [-60, -56, 5], [-74, -52, 5]], start: [1, 31, 0], face: [0.5, -0.85, 0.1],
@@ -207,12 +207,12 @@ Z.stomach = (() => {
 
 // 9. 十二指腸〜小腸 ───────────────
 Z.gut = (() => {
-  const T = [[0, 0, -8, 9], [0, 0, 6, 12], [5, -5, 34, 12.5], [-5, -11, 66, 12.5], [7, -6, 100, 12.5], [0, -15, 134, 12.5], [-9, -12, 170, 12.5], [-9, -10, 184, 12]], P = new Path(T, 6), o = {}, r = rng(5), F = [...Array(30)].map(() => [r() * TAU, 0.9 + r() * 1.6, 2.6 + r() * 2.2, r() * 2 - 1]);
+  const T = [[0, 0, -8, 9], [0, 0, 6, 12], [5, -5, 34, 12.5], [-5, -11, 66, 12.5], [7, -6, 100, 12.5], [0, -15, 134, 12.5], [-9, -12, 170, 12.5], [-9, -10, 184, 12]], P = new Path(T, 6), o = {}, r = rng(5), F = [...Array(30)].map(() => [r() * TAU, 1.2 + r() * 1.5, 1.5 + r() * 0.8, (r() * 2 - 1) * 0.5]);
   return {
     name: '小腸', en: 'Small intestine', where: '十二指腸から小腸', kind: 9, ups: { stand: [0, 1, 0] }, h: 0.62, min: [-24, -30, -8], max: [22, 14, 182], ao: 1.8, T,
     f(x, y, z) {
-      P.near(x, y, z, o); const h = o.r - o.d, th = Math.atan2(y - o.cy, x - o.cx), i = Math.round((o.s - 14) / 7.6); let f = h + 0.35 * nz1(x, y, z, 0.13);
-      for (let k = i - 1; k <= i + 1; k++) { if (k < 0 || k > 22) continue; const g = F[k]; let da = Math.abs(((th - g[0]) % TAU + TAU * 1.5) % TAU - Math.PI); const hh = g[2] * sstep(g[1] + 0.75, g[1], da); if (hh < 0.05) continue; const ds = o.s - 14 - k * 7.6 - g[3] - 1.1 * Math.sin(th * 1.3 + k) - 0.35 * h * 0.3; f = S.smin(f, Math.hypot(ds, Math.max(h - hh, 0)) - 0.98, 1.3); }
+      P.near(x, y, z, o); const h = o.r - o.d, th = Math.atan2(y - o.cy, x - o.cx), i = Math.round((o.s - 14) / 7.6); let f = h + 0.10 * nz1(x, y, z, 0.13); const low = 1 - 0.5 * sstep(1.1, 0.5, Math.abs(th + Math.PI / 2));
+      for (let k = i - 1; k <= i + 1; k++) { if (k < 0 || k > 22) continue; const g = F[k]; let da = Math.abs(((th - g[0]) % TAU + TAU * 1.5) % TAU - Math.PI); const hh = g[2] * low * sstep(g[1] + 0.9, g[1], da); if (hh < 0.05) continue; const ds = o.s - 14 - k * 7.6 - g[3] - 1.1 * Math.sin(th * 1.3 + k) - 0.35 * h * 0.3; f = S.smin(f, Math.hypot(ds, Math.max(h - hh, 0)) - 0.98, 1.3); }
       return S.smin(f, S.ell(x, y, z, 14.5, -4.5, 30, 5, 3, 4), 1.4);
     },
     m: (x, y, z) => [0, 0, 0],

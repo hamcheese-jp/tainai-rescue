@@ -54,7 +54,7 @@ Slice.soft = () => G.mode === 'play' && !G.busy && !G.starting ? Near.wt > 0.2 ?
 async function enter(id, how, title) {
   G.busy = true; const w = await World.get(id), z = w.z; if (z.pre) z.pre(how); w.rdy = 0; await Near.prep(w, how);
   let p, d; if (z.entry && z.entry[how]) { p = z.entry[how].p; d = z.entry[how].d; } else if (how === 'back' || (id === 'ear' && how === 'drum')) { const a = w.path.at(w.path.len - (id === 'esoph' ? 24 : z.gate && !z.gate.swallow ? 20 : z.kind > 9 ? 12 : 5)); p = a.p; d = V.mul(a.d, -1); } else { p = z.start; d = z.face; } d = V.norm(d);
-  const U = upOf(z), f = level(d, U, 0.75), u = V.norm(V.mad(U, f, -V.dot(U, f))); Near.clear(); settle(w, how, { p: [...p], v: V.mul(d, 2), f, u, body: [...f], upv: U, cam: V.mad(p, f, -3), camF: f, climb: null, Up: U }, title); G.fly = p === z.start && z.fly || 0; G.fast = 1; G.key0 = 0; R.adI = 0; if (G.mis) await Mission.enter(); G.busy = false;
+  const U = upOf(z), f = level(d, U, 0.75), u = V.norm(V.mad(U, f, -V.dot(U, f))); Near.clear(); settle(w, how, { p: [...p], v: V.mul(d, 2), f, u, body: [...f], upv: U, cam: V.mad(p, f, -3), camF: f, climb: null, wire: null, Up: U }, title); G.fly = p === z.start && z.fly || 0; G.fast = 1; Scope.go = 1; G.key0 = 0; R.adI = 0; if (G.mis) await Mission.enter(); G.busy = false;
 }
 // 場所を 切りかえる（待たずに すむ所だけ）
 function settle(w, how, st, title) {
@@ -63,7 +63,7 @@ function settle(w, how, st, title) {
   if (title !== false) { if (!Save.d.went.includes(w.id)) { Save.d.went.push(w.id); Save.put(); } UI.title(z, was !== G.size && G.mode === 'play' ? was : 0, title === true); if (was !== G.size && title === true) Snd.shrink(was > G.size); }
 }
 async function stock(w) {
-  const z = w.z; if (!w.pop) {
+  const z = w.z; if (!w.rail) for (const _ of Rail.make(w)) await Slice.rest(); /* 管の まん中の 線 */ if (!w.pop) {
     w.pop = 1; await Things.need(['wax', 'dart', ...(z.need || [])]); w.dirt = []; w.gems = []; const far = (p, L, d) => L.every(q => V.dist(p, q.p) > d);
     if (z.dirt.teeth) { await Things.need(['tooth0', 'tooth1', 'tooth2', 'tooth3']); w.teeth = teethOf(z); const T = w.teeth.filter(t => !t.low), L = w.teeth.filter(t => t.low); for (let i = 0; i < z.dirt.n; i++) { const t = i % 2 ? pick(T) : pick(L); w.dirt.push({ p: V.mad(V.mad(t.p, t.y, rnd(0.5, 2)), t.z, t.k > 1 ? 3.6 : 2.6), n: t.z, s: rnd(...z.dirt.size), low: t.low, q: Q.rand(), left: 1 }); } }
     else for (const c of w.pts) { if (w.dirt.length >= z.dirt.n) break; if (z.dirt.ok(...c.p, c.n) && far(c.p, w.dirt, 6)) w.dirt.push({ p: V.mad(c.p, c.n, 0.1), n: c.n, s: rnd(...z.dirt.size), q: Q.rand(), left: 1 }); }
@@ -84,6 +84,11 @@ const jawPt = (p, zz = G.W.z, a = G.jaw) => { const j = zz.jaw, c = Math.cos(a),
 
 // ── 傷つく・おこらせる ──
 function hurt(n, why) { if (G.inv > 0 || G.mode !== 'play') return; G.hp -= n; G.inv = 0.9; G.fx.red = Math.min(1, 0.45 + n / 30); G.shake = Math.max(G.shake, 0.4); Snd.hurt(); G.why = why; if (G.hp <= 0) { G.hp = 0; finish('lost'); } }
+// 足もとを 照らす とき（針金で おりる・真下を 見る）：頭を 体の 外へ 出して のぞきこむ。ライトが 自分の 体で さえぎられて、行き先が 影に なるのを ふせぐ
+function beamOut(dt) {
+  const U = V.norm(V.sub(Hero.lamp, Hero.feet)), k = G.show ? 0 : sstep(0.35, 0.8, -V.dot(V.norm(V.lerp(G.f, G.camF, 0.5)), U)), n = G.wire ? G.wire.n : G.climb || G.body; let o = (G.wire ? 1.5 : 1) * k; if (o > 0.01) o = clamp(rayWall(Hero.lamp, n, o + 0.5) - 0.5, 0, o);
+  G.lo = V.lerp(G.lo || [0, 0, 0], V.mul(n, o), 1 - Math.exp(-dt * 5)); if (V.len(G.lo) > 0.01) Hero.lamp = V.add(Hero.lamp, G.lo);
+}
 function annoy(n) { G.irr = clamp(G.irr + n, 0, 100); if (n >= 3) G.quiet = 3; }
 
 // ── 針 ──
@@ -154,7 +159,7 @@ function step(dt) {
   G.t += dt; const z = G.W.z, play = G.mode === 'play'; for (const k of ['cool', 'inv', 'arrive', 'quiet']) G[k] = Math.max(0, G[k] - dt); G.fx.red = Math.max(0, G.fx.red - dt * 1.3); G.shake = Math.max(0, G.shake - dt * 1.4); G.spasm = Math.max(0, G.spasm - dt * 0.5); G.drop = Math.max(0, G.drop - dt * 0.12); G.slosh = Math.max(0, (G.slosh || 0) - dt * 0.4); for (const w of G.wounds) { w.a += dt; if (play && w.a < 14 && Math.random() < dt * (z.air ? 1.5 : 7) * (0.4 + G.hb) * (1 - w.a / 14)) { const p = warpPt(w.p); if (!z.air) pt(9, V.mad(p, w.n || [0, 1, 0], 0.15), V.mul(w.n || [0, 1, 0], 1.2), rnd(0.5, 0.9), 3.4, { k: 1.4, a: 1, grow: 0.45 }); else if (V.dot(w.n || G.Up, G.Up) < 0.35) pt(2, V.mad(p, G.Up, -Math.min(w.a * 0.5, 3)), [0, 0, 0], rnd(0.10, 0.22), 1.6, { g: -16, k: 0.2 }); } }
   Near.step(dt); // 宿主の体：息と脈
   const per = lerp(4.6, 2.4, G.irr / 100); G.brS += dt / per * TAU; G.br = G.holdBreath > 0 ? G.br * 0.9 : Math.sin(G.brS) * (0.8 + 0.2 * Math.sin(G.brS * 0.37)); G.holdBreath = Math.max(0, (G.holdBreath || 0) - dt); G.bpm = lerp(G.bpm, 66 + G.irr * 0.75 + (G.ev ? 25 : 0), dt * 0.6); G.hbt += dt * G.bpm / 60; if (G.hbt > 1) { G.hbt -= 1; if (G.mode !== 'boot') Snd.heart(lerp(0.35, 1.1, G.irr / 100)); } beat(); 
-  if (play && G.fly > 0) { G.fly -= dt; const q = tube(G.p), a = G.W.path.at(Math.min(q.s + 1.5, G.W.path.len)), d = V.norm(V.add(V.mul(a.d, 3), V.sub(a.p, G.p))); G.v = V.lerp(G.v, V.add(V.mul(d, 31), [0, 3 * Math.sin(G.fly * 2.4), 0]), Math.min(1, dt * 9)); } // 息に のって 入る
+  if (play && G.fly > 0) { G.fly -= dt; const q = tube(G.p), a = G.W.path.at(Math.min(q.s + 1.5, G.W.path.len)), d = V.norm(V.add(V.mul(a.d, 3), V.sub(a.p, G.p))); G.v = V.lerp(G.v, V.add(V.mul(d, 18), [0, 2 * Math.sin(G.fly * 2.4), 0]), Math.min(1, dt * 9)); } // 息に のって 入る
   G.nt = Math.max(0, (G.nt || 0) - dt); SOLID = G.nt > 0 ? 0 : 1; look(dt, play); const { mode, vis, up, face, r, ix, wet, wind } = move(dt, play);
   let q = V.mad(G.p, G.v, dt); for (let i = 0; i < 3; i++) { const d = free(q), rr = 0.36; if (d < rr) { const n = wallN(q); q = V.mad(q, n, Math.min(rr - d, 0.8)); const vn = V.dot(G.v, n); if (vn < 0) { G.v = V.mad(G.v, n, -vn); if (vn < -15 && wind > 22 && play) { hurt(clamp(-vn * 0.32, 4, 16), '壁に たたきつけられた'); annoy(3); } } } }
   SOLID = 0; const F = G.W.F; if (!Near.at(q)) for (let i = 0; i < 3; i++) q[i] = clamp(q[i], F.min[i] + 0.4, F.max[i] - 0.4); G.p = q; if (G.show) { G.p = V.mad(G.show.p || (G.show.p = q), G.u, 0.14 * Math.sin(G.t * 1.1)); G.v = V.mad(V.mul(flowAt(G.p), 0.6), G.f, 3.2); } // 題字の 画面：流れの 中で 同じ所に いる
@@ -164,10 +169,10 @@ function step(dt) {
     if (hgt(G.p) < liqLevel()) { const acid = z.liq && z.liq.acid || G.reflux != null; if (acid) { G.burn = (G.burn || 0) + dt; if (G.burn > 1) { G.burn = 0; G.inv = 0; hurt(4, '胃酸に とけた'); UI.msg('胃酸で 服が とけていく！ 液から 出て'); } } G.air -= dt * 1.1; if (Math.random() < dt * 4) bub(); } else { G.burn = 0; G.air = clamp(G.air + (z.thin ? -z.thin : z.air ? 5 : -0.75) * dt, 0, 100); if (G.air < 25 && G.t - (G.airm || -99) > 20) { G.airm = G.t; UI.msg(z.size && z.size < 1 ? '息が 苦しい。赤血球に さわると 酸素を もらえる' : '息が 苦しい。空気の ある所へ'); } } if (!z.air && Math.random() < dt * 2.2) bub(); if (G.air <= 0) { G.air = 0; G.suf = (G.suf || 0) + dt; if (G.suf > 1) { G.suf = 0; G.inv = 0; hurt(5, '息が つづかなくなった'); } }
     if (G.quiet <= 0 && !G.ev) G.irr = Math.max(0, G.irr - dt * 1.6); exits(dt); finds(); gems();
   }
-  Host.step(dt); if (z.live) z.live(dt, z); G.grow *= Math.exp(-dt * 2.6); stepEnts(dt); stepShots(dt); Mission.step(dt); G.jaw += (G.jawT - G.jaw) * Math.min(1, dt * 13);
+  Host.step(dt); if (z.live && z === G.W.z) z.live(dt, z); /* つなぎ目を こえた 1コマで、前の 場所の 流れや 波を 持ちこまない */ G.grow *= Math.exp(-dt * 2.6); stepEnts(dt); stepShots(dt); Mission.step(dt); G.jaw += (G.jawT - G.jaw) * Math.min(1, dt * 13);
   // 粒
   for (const a of G.pts) { a.l -= dt; const fl2 = a.k > 0 && a.ty !== 8 ? flowAt(a.p) : [0, 0, 0]; a.v = V.mad(a.v, V.sub(fl2, a.v), Math.min(1, dt * a.k)); a.v = V.mad(a.v, G.Up, a.g * dt); a.p = V.mad(a.p, a.v, dt); if (a.g < -5 && free(a.p) < 0.03) { a.v = [0, 0, 0]; a.g = 0; a.k = 0; a.l = Math.min(a.l, 1.2); } if (a.grow) a.s += a.grow * dt; } G.pts = G.pts.filter(a => a.l > 0);
-  camera(dt); G.kind = mode; if (G.show) Hero.ph = showNow()[6] + 0.30 * Math.sin(G.t * 0.9); Hero.pose({ p: G.p, f: bf, u: mode === 'swim' ? G.u : G.upv, aim: G.f, aimT: Math.min(1, G.aimT * 2.5), sp: vis, mode, roll: mode === 'swim' ? clamp(-ix * 0.35, -0.4, 0.4) : 0, act: G.cleaning ? 'clean' : '' }, G.t, dt); Hero.dirt = lerp(Hero.dirt, G.wounds.length ? 0.35 : mode === 'swim' ? 0.2 : 0, dt * 0.2);
+  camera(dt); G.kind = mode; if (G.show) Hero.ph = showNow()[6] + 0.30 * Math.sin(G.t * 0.9); Hero.pose({ p: G.p, f: bf, u: mode === 'swim' ? G.u : G.upv, aim: G.f, aimT: Math.min(1, G.aimT * 2.5), sp: vis, mode, roll: mode === 'swim' ? clamp(-ix * 0.35, -0.4, 0.4) : 0, act: G.cleaning ? 'clean' : '' }, G.t, dt); beamOut(dt); Hero.dirt = lerp(Hero.dirt, G.wounds.length ? 0.35 : mode === 'swim' ? 0.2 : 0, dt * 0.2);
   Snd.tick({ wind: clamp(Math.abs(z.wind ? G.br * 0.16 : 0) + Math.abs(G.gust) / 90 + V.len(G.v) / 160, 0, 1), water: (z.kind >= 8 ? 0.35 : 0.08) + (wet ? 0.4 : 0), gas: Math.sin(G.t * 1.55) * (play ? 1 : 0.4), gas2: Math.cos(G.t * 1.55) < 0 });
 }
 function bub() { if (Hero.mouth) { pt(1, V.mad(Hero.mouth, V.rand(), 0.06), V.mad(V.mul(G.Up, 3), V.rand(), 1), rnd(0.05, 0.22), rnd(1, 2.4), { g: 7, k: 2 }); if (Math.random() < 0.3) Snd.bubble(); } }
@@ -191,13 +196,18 @@ function exits(dt) {
   if (!G.busy && Near.gate(dt)) return; if (G.arrive > 0 || G.busy) return; const A = G.W.armed || []; G.exits.forEach((e, i) => { if (G.busy || e.to !== 'end') return; const d = V.dist(e.at, G.p), R0 = exitR(e); if (!A[i]) { if (d > R0 + 1) A[i] = true; return; } if (d < R0) go(e.to, e.in, e); });
 }
 // つぎに 目ざす所：任務なら 目標、自由なら いちばん近い 新しい場所への道
-function navGoal() { if (G.mis) return Mission.goal(); const z = G.W.z; let b = null, bd = 1e9; for (const e of G.exits) { const l = V.dist(e.at, G.p) + (e.back ? 400 : 0) + (Save.d.went.includes(e.to) ? 150 : 0); if (l < bd) { bd = l; b = e; } } return b ? { p: b.at, n: b.label } : null; }
+// 自由に 歩く ときの 行き先：まだ 行っていない 近い 出口。いちど きめたら、べつの 出口の すぐ前に 来るまで かえない（目じるしが とちゅうで 逆を むくと 迷う）
+function navGoal() {
+  if (G.mis) return Mission.goal(); const L = G.exits, c = e => V.dist(e.at, G.p) + (e.back ? 400 : 0) + (Save.d.went.includes(e.to) ? 150 : 0) + (e.r < 2 ? 90 : 0) /* 細い わき道は あとまわし */; let b = G.ng; if (b && !L.includes(b)) b = null; if (b && !b.back && V.dist(b.at, G.p) > 40) { const n = L.find(e => e !== b && !e.back && V.dist(e.at, G.p) < 9 + (e.r || 3)); if (n) b = n; }
+  if (!b) { let bd = 1e9; for (const e of L) { const l = c(e); if (l < bd) { bd = l; b = e; } } } if (!b || b.back) { let f = null, bd = 1e9; G.W.z.finds.forEach((q, i) => { const d = V.dist(q.p, G.p); if (d < bd && !G.seen[G.W.id + i] && !Save.d.finds.includes(G.W.id + i)) { bd = d; f = q; } }); if (f) return { p: f.p, n: 'まだ 見ていない ものへ' }; } // 行き止まりの 場所：まず 見どころへ
+  G.ng = b; return b ? { p: b.at, n: b.label } : null;
+}
 // 体の外へ 出る 目じるし：歩いて 出られる 高さ（くちびるの 上など）に おく
 function outPt(z) { const o = z.out, up = G.Up, q = V.mad(o.p, o.a, -(z.outAt || 9) - 0.6); if (swims(z) || Math.abs(V.dot(up, o.a)) > 0.5) return q; return V.mad(q, up, -Math.max(0, rayWall(o.p, V.mul(up, -1), 40) - 3)); }
 const exitR = e => e.r + (e.r < 2 ? 0.5 : e.r < 4 ? 1.1 : 2.2);
 function go(id, how, ex) { if (G.busy) return; G.busy = true; finish(ex && ex.end || 'exit'); }
 
-// ── カメラ：後ろからついていく。壁に近いときは寄る ──
+// ── カメラ ──
 // 題字の 画面の カメラ：[横の 角度, 上下の 角度, 遠さ, 見る所の 上ずれ, 右ずれ]（横の 角度 0 は まうしろ）。ゆっくり まわりこむ
 // はじめの 画面：顔が 見える 前からの カメラ。[横の角度（3.14で 真正面）, 縦, 遠さ, 見る 高さ, 横ずれ, 光の 側（顔の 向く ほう）, 泳ぐ しぐさの 位相]
 const SHOW = { tall: [2.6, -0.05, 1.55, 0.74, -0.17, 1, 4.5], wide: [-2.75, -0.05, 1.4, 0.66, 1.2, -1, 4.5] }, showNow = () => SHOW[R.cv.clientWidth < R.cv.clientHeight ? 'tall' : 'wide'];
@@ -205,15 +215,6 @@ function showCam() {
   const [y0, pi, d, up, sx] = showNow(), ya = y0 + 0.07 * Math.sin(G.t * 0.21), U = G.u, F = V.norm(V.mad(G.body, U, -V.dot(G.body, U))), S = V.cross(F, U), dir = V.mad(V.mul(V.mad(V.mul(F, -Math.cos(ya)), S, Math.sin(ya)), Math.cos(pi)), U, Math.sin(pi));
   G.cam = V.mad(G.show.p || G.p, dir, d); const wd = R.cv.clientWidth / R.cv.clientHeight, u2 = up + (wd < 1 ? 0.10 * clamp((wd - 0.46) / 0.1, 0, 1) : 0); G.camF = V.norm(V.sub(V.mad(V.mad(G.show.p || G.p, U, u2), S, sx), G.cam)); G.dist = d; G.nr = 0.05; G.roll = 0; Hero.fade = 1;
 }
-function camera(dt) {
-  if (G.show) return showCam(); SOLID = 1;
-  const z = G.W.z, tight = clamp(free(G.p) * 1.5, 1.2, 9), want = G.first ? 0 : clamp(z.cam || (z.kind === 8 ? 8.5 : 5.4), 0, tight + 3), qz = G.first ? 0 : G.sq || 0, back = V.mul(G.f, -1), d = V.norm(V.mad(back, G.u, G.first ? 0 : lerp(0.10, 0.02, qz))), room = b => Math.min(want, Math.max(rayWall(b, d, want + 0.5) - 0.45, 0.25)); const b0 = G.first ? 0.45 : lerp(0.85, 0.12, qz); let bh = b0;
-  // 天井や 壁の すぐそばでは、カメラの 支点を 頭の上から 体の まん中へ 下げる（支点が 壁に 当たって カメラが 主人公に くっつくのを ふせぐ。見る先も いっしょに 下げて、向きは かえない）
-  if (!G.first) { let h = 0, m = -9; for (let i = 0; i < 5; i++) { const q = bh * (1 - i / 4), f = free(V.mad(G.p, G.u, q)); if (f > (G.kind === 'swim' ? 0.45 : 0.3)) { h = q; break; } if (f > m) { m = f; h = q; } } G.bh = G.fast || G.bh == null ? h : lerp(G.bh, h, Math.min(1, dt * (h < G.bh ? 10 : 2.5))); bh = G.bh; } let base = V.mad(G.p, G.u, bh);
-  // うしろの 坂に ふさがれて 主人公に くっつきすぎる ときは、カメラを まっすぐ 上へ ずらす（向きは かえない・いちど 上げたら しばらく そのまま＝画面酔いを さけるため）
-  { let k = G.lk || 0; if (!G.ground || G.first || qz > 0.3 || want < 3) k = 0; else { const b = room(base), hi = Math.min(1.5, rayWall(base, G.u, 2.4) - 0.7); if (hi < 0.6) k = 0; else if (!k) { if (b < 2.6 && room(V.mad(base, G.u, hi)) > b + 0.8) { k = hi; G.lt = 0; } } else { k = Math.min(k, hi); G.lt = b > 3.6 ? G.lt + dt : 0; if (G.lt > 0.8) k = 0; } } G.lk = k; G.lift = lerp(G.lift || 0, k, G.fast ? 1 : Math.min(1, dt * 2.5)); base = V.mad(base, G.u, G.lift); }
-  let L = want; if (L > 0.1) L = Math.min(L, room(base)); if (free(base) < 0.15) L = Math.min(L, 0.6); if (G.mis) L = Mission.camL(base, d, L); G.dist += (L - G.dist) * Math.min(1, dt * (L < G.dist ? 14 : 3)); if (G.fast) { G.dist = L; G.fast = 0; }
-  let c = V.mad(base, d, G.dist); if (G.first) c = V.mad(c, G.f, 0.25); const fr = free(c); if (fr < 0.28) c = V.mad(c, wallN(c), 0.28 - fr); G.nr = clamp((fr < 0.28 ? free(c) : fr) * 0.5, 0.025, 0.1); /* せまい所では、すぐ前の 壁が 切れて 外が 見えないように */ const s = Math.min(1.2, G.shake * G.shake) * [0, 0.45, 0.9][Save.d.shake], T = G.t * 31; G.cam = [c[0] + Math.sin(T) * s * 0.35, c[1] + Math.sin(T * 1.37 + 2) * s * 0.35, c[2] + Math.sin(T * 0.83 + 4) * s * 0.35]; const look = V.mad(V.mad(G.p, G.u, G.first ? 0.45 : lerp(0.55, 0.1, qz) + G.lift * 0.7 + bh - b0), G.f, 14); G.camF = V.norm(V.sub(look, G.cam)); if (s > 0.001) G.camF = V.norm(V.mad(G.camF, [Math.sin(T * 0.9), Math.sin(T * 1.1), Math.sin(T * 0.7)], s * 0.05));
-  Hero.fade = G.first ? 0 : clamp((G.dist - 0.7) / 0.9, 0, 1); G.roll = 0; SOLID = 0;
-}
+// 遊んでいる 間の カメラは scope.js（内視鏡の ように 管の まん中を なめらかに 進む）
+function camera(dt) { if (G.show) return showCam(); SOLID = 1; if (G.first) Scope.eye(dt); else Scope.step(dt); SOLID = 0; Guide.step(dt); }
 

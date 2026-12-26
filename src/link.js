@@ -5,7 +5,6 @@ M.rinv = m => { const o = M.id(); for (let i = 0; i < 3; i++) for (let j = 0; j 
 // 体の 向き（x 右・y 頭・z 背中）と 同じ 向きの 場所。耳は 左耳（おくが 体の右・x が 前）、胃は 前後と 左右が 逆（x 左・z 前）
 const FRB = { nose: 1, mouth: 1, throat: 1, trachea: 1, esoph: 1 }, FRE = { ear: 1, midear: 1 }, FRS = { stomach: 1 };
 const toBody = (id, v) => FRE[id] ? [v[2], v[1], -v[0]] : FRS[id] ? [-v[0], v[1], -v[2]] : v, ofBody = (id, v) => FRE[id] ? [-v[2], v[1], v[0]] : FRS[id] ? [-v[0], v[1], -v[2]] : v, bodied = id => FRB[id] || FRE[id] || FRS[id];
-const inh = z => swims(z) || !!z.inh; // 向きを 決めていない 場所：入ってきた 向きを そのまま つかう
 const Near = {
   L: [], n: 0,
   clear() { this.L = []; },
@@ -15,7 +14,7 @@ const Near = {
     else { const d1 = a.n, d2 = V.mul(b.n, -1), side = (u, d) => { let s = V.mad(u, d, -V.dot(u, d)); if (V.len(s) < 0.2) return null; return V.norm(s); }, any = d => side(Math.abs(d[1]) > 0.8 ? [0, 0, 1] : [0, 1, 0], d), s1 = side(G.Up, d1) || side(G.u, d1) || any(d1), s2 = side(upOf(z), d2) || any(d2), t1 = V.cross(d1, s1), t2 = V.cross(d2, s2); [X, Y, Zx] = [0, 1, 2].map(i => V.add(V.add(V.mul(d1, d2[i]), V.mul(s1, s2[i])), V.mul(t1, t2[i]))); }
     const T = M.basis([0, 0, 0], X, Y, Zx), t = V.sub(a.c, M.dir(T, b.c)); T[12] = t[0]; T[13] = t[1]; T[14] = t[2]; return this.wrap(e, w, T, M.rinv(T));
   },
-  wrap(e, w, T, Ti) { const a = G.W.z.ports[e.p], b = w.z.ports[e.q], m = z => V.lerp(z.look.a0, z.look.a1, 0.55); return { e, w, T, Ti, c: a.c, n: a.n, r: a.r, b, am: 0, d: 0, up: inh(w.z) ? null : upOf(w.z), col: V.lerp(m(G.W.z), m(w.z), 0.5), amb: V.lerp(G.W.z.amb, w.z.amb, 0.5) }; },
+  wrap(e, w, T, Ti) { const a = G.W.z.ports[e.p], b = w.z.ports[e.q], m = z => V.lerp(z.look.a0, z.look.a1, 0.55); return { e, w, T, Ti, c: a.c, n: a.n, r: a.r, b, am: 0, d: 0, up: upOf(w.z), col: V.lerp(m(G.W.z), m(w.z), 0.5), amb: V.lerp(G.W.z.amb, w.z.amb, 0.5) }; },
   async prep(w, how) { if (w.busy) return w.busy; if (w.rdy) return; w.busy = (async () => { await stock(w); if (G.mis) await Things.need(['ray', 'loop', 'spot', 'orb', ...(G.mis.d.need || [])]); await Cells.fill(w); w.rdy = 1; w.busy = null; })(); return w.busy; },
   step(dt) {
     for (const k of this.L) { k.d = V.dist(G.p, k.c); k.near = k.d < 20 + k.r; k.am = Math.min(1, k.am + dt * 1.5); } if (this.n++ % 8 || G.mode !== 'play' && G.mode !== 'title') return;
@@ -33,9 +32,9 @@ const Near = {
 };
 function cross(k) {
   const X = k.Ti, e = k.e, w = k.w, z = w.z, old = G.W, how0 = G.how, D = v => M.dir(X, v), Pt = p => M.pt(X, p), P = z.ports[e.q]; if (z.pre) z.pre(e.in);
-  const Up = inh(z) ? V.norm(D(G.Up)) : upOf(z), sw = G.sw && z.kind === 7 && old.z.kind === 5, ride = G.ride, ents = G.ents.filter(q => q === ride || !q.cell && !q.germ && V.dist(q.p, G.p) < 16), pts = G.pts.filter(q => V.dist(q.p, G.p) < 26); for (const q of ents) { q.p = Pt(q.p); q.v = D(q.v); if (q.up) q.up = D(q.up); q.life = Math.min(q.life, q.t + 30); } for (const q of pts) { q.p = Pt(q.p); q.v = D(q.v); }
-  const st = { p: Pt(G.p), v: D(G.v), f: D(G.f), u: D(G.u), body: D(G.body), upv: D(G.upv || G.u), cam: Pt(G.cam), camF: D(G.camF), climb: G.climb && D(G.climb), Up }, go2 = { ground: G.ground, hT: G.hT, airT: G.airT, y0: 0, gust: 0 }, ca = G.mis && G.mis.carry; if (ca) { ca.p = Pt(ca.p); ca.at = ca.p; }
-  settle(w, e.in, st, true); Object.assign(G, go2); G.y0 = V.dot(G.p, Up); if (G.climb) G.ground = false; G.ents = ents.concat(G.ents.filter(q => V.dist(q.p, G.p) > 30)); G.ride = ride && ents.includes(ride) && !ride.cell ? ride : null; if (ride && !G.ride) G.ents = G.ents.filter(q => q !== ride); G.pts = pts; if (sw) G.sw = { t: 0.36 };
+  const Up = upOf(z) /* 向きは make で 合わせてあるので、まっすぐ 通れば 画面は 回らない */, sw = G.sw && z.kind === 7 && old.z.kind === 5, ride = G.ride, ents = G.ents.filter(q => q === ride || !q.cell && !q.germ && V.dist(q.p, G.p) < 16), pts = G.pts.filter(q => V.dist(q.p, G.p) < 26); for (const q of ents) { q.p = Pt(q.p); q.v = D(q.v); if (q.up) q.up = D(q.up); q.life = Math.min(q.life, q.t + 30); } for (const q of pts) { q.p = Pt(q.p); q.v = D(q.v); }
+  const st = { p: Pt(G.p), v: D(G.v), f: D(G.f), u: D(G.u), body: D(G.body), lo: G.lo && D(G.lo), upv: D(G.upv || G.u), cam: Pt(G.cam), camF: D(G.camF), climb: G.climb && D(G.climb), wire: G.wire && { ...G.wire, t: D(G.wire.t), n: D(G.wire.n) }, Up }, go2 = { ground: G.ground, hT: G.hT, airT: G.airT, y0: 0, gust: 0 }, ca = G.mis && G.mis.carry; if (ca) { ca.p = Pt(ca.p); ca.at = ca.p; }
+  settle(w, e.in, st, true); Object.assign(G, go2); Scope.warp(Pt, D); Guide.cross(X); G.y0 = V.dot(G.p, Up); if (G.climb) G.ground = false; G.ents = ents.concat(G.ents.filter(q => V.dist(q.p, G.p) > 30)); G.ride = ride && ents.includes(ride) && !ride.cell ? ride : null; if (ride && !G.ride) G.ents = G.ents.filter(q => q !== ride); G.pts = pts; if (sw) G.sw = { t: 0.36 };
   // もと来た 口は、もと来た 場所へ つながる
   const i = G.exits.findIndex(q => q.p === e.q), o = G.exits[i], b = { to: old.id, p: e.q, q: e.p, in: how0, r: P.r, at: P.c, back: 1, label: o && o.to === old.id ? o.label : `${old.z.name}へ もどる` }; if (i >= 0) G.exits[i] = b; else G.exits.push(b); UI.marks(z);
   const m = Near.wrap(b, old, X, k.T); m.am = 1; m.near = true; m.d = V.dist(G.p, m.c); m.col = k.col; Near.L = [m]; Near.n = 1; if (G.mis) Mission.enter(true); if (z.gate && V.dist(z.gate.p, G.p) < 45) { G.gate = 1; G.gateT = 12; }
